@@ -21,6 +21,8 @@ namespace TrippyTerminal
         private Label lblOpacityVal;
         private TrackBar trkFontSize;
         private Label lblFontVal;
+        private CheckBox chkSlimEdges;
+        private CheckBox chkHideBanner;
         private CheckBox chkAutoUpdate;
         private Button btnCheckNow;
         private Label lblFeedback;
@@ -47,7 +49,7 @@ namespace TrippyTerminal
         public CustomizeDialog()
         {
             this.Text = "Customize & Preferences";
-            this.ClientSize = new Size(510, 520);
+            this.ClientSize = new Size(510, 566);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -78,7 +80,7 @@ namespace TrippyTerminal
         private void BuildUi()
         {
             // === CARD 1: READABILITY & VISUALS ===
-            Panel cardVis = CreateCard(20, 16, 470, 320);
+            Panel cardVis = CreateCard(20, 16, 470, 366);
             this.Controls.Add(cardVis);
 
             Label lblVisTitle = new Label();
@@ -138,8 +140,27 @@ namespace TrippyTerminal
             // Font Size
             AddSliderRow(cardVis, "Terminal Font Size", 274, 9, 18, out trkFontSize, out lblFontVal, " pt");
 
+            // Borderless / Slim Edges + Hide PS Banner
+            chkSlimEdges = new CheckBox();
+            chkSlimEdges.Text = "Slim borderless edges (0px padding, hide scrollbar & tab bar — no black bars)";
+            chkSlimEdges.Location = new Point(14, 318);
+            chkSlimEdges.Size = new Size(446, 20);
+            chkSlimEdges.ForeColor = TextPrimary;
+            chkSlimEdges.BackColor = SurfaceDark;
+            chkSlimEdges.Font = new Font("Segoe UI", 8.4f);
+            cardVis.Controls.Add(chkSlimEdges);
+
+            chkHideBanner = new CheckBox();
+            chkHideBanner.Text = "Hide PowerShell copyright startup banner (-NoLogo)";
+            chkHideBanner.Location = new Point(14, 340);
+            chkHideBanner.Size = new Size(446, 20);
+            chkHideBanner.ForeColor = TextPrimary;
+            chkHideBanner.BackColor = SurfaceDark;
+            chkHideBanner.Font = new Font("Segoe UI", 8.4f);
+            cardVis.Controls.Add(chkHideBanner);
+
             // === CARD 2: PREFERENCES ===
-            Panel cardPref = CreateCard(20, 348, 470, 84);
+            Panel cardPref = CreateCard(20, 394, 470, 84);
             this.Controls.Add(cardPref);
 
             Label lblPrefTitle = new Label();
@@ -175,7 +196,7 @@ namespace TrippyTerminal
 
             // Feedback label
             lblFeedback = new Label();
-            lblFeedback.Location = new Point(20, 442);
+            lblFeedback.Location = new Point(20, 488);
             lblFeedback.Size = new Size(470, 22);
             lblFeedback.ForeColor = TextMuted;
             lblFeedback.Font = new Font("Segoe UI", 8.5f);
@@ -185,7 +206,7 @@ namespace TrippyTerminal
             // Bottom Action Bar
             Button btnReset = new Button();
             btnReset.Text = "Reset Defaults";
-            btnReset.Location = new Point(20, 472);
+            btnReset.Location = new Point(20, 518);
             btnReset.Size = new Size(118, 34);
             btnReset.FlatStyle = FlatStyle.Flat;
             btnReset.FlatAppearance.BorderSize = 1;
@@ -206,7 +227,7 @@ namespace TrippyTerminal
 
             Button btnLive = new Button();
             btnLive.Text = "Apply Live";
-            btnLive.Location = new Point(244, 472);
+            btnLive.Location = new Point(244, 518);
             btnLive.Size = new Size(116, 34);
             btnLive.FlatStyle = FlatStyle.Flat;
             btnLive.FlatAppearance.BorderSize = 1;
@@ -224,7 +245,7 @@ namespace TrippyTerminal
 
             Button btnSaveClose = new Button();
             btnSaveClose.Text = "Save & Close";
-            btnSaveClose.Location = new Point(370, 472);
+            btnSaveClose.Location = new Point(370, 518);
             btnSaveClose.Size = new Size(120, 34);
             btnSaveClose.FlatStyle = FlatStyle.Flat;
             btnSaveClose.FlatAppearance.BorderSize = 0;
@@ -311,6 +332,8 @@ namespace TrippyTerminal
             lblOpacityVal.Text = trkOpacity.Value + "%";
             trkFontSize.Value = Math.Max(trkFontSize.Minimum, Math.Min(trkFontSize.Maximum, prefs.FontSize));
             lblFontVal.Text = trkFontSize.Value + " pt";
+            chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
+            chkHideBanner.Checked = prefs.HidePowerShellBanner;
             chkAutoUpdate.Checked = prefs.AutoUpdateOnLaunch;
         }
 
@@ -324,6 +347,8 @@ namespace TrippyTerminal
             prefs.UseAcrylic = chkAcrylic.Checked;
             prefs.WindowOpacity = trkOpacity.Value;
             prefs.FontSize = trkFontSize.Value;
+            prefs.SlimEdgesNoScrollbar = chkSlimEdges.Checked;
+            prefs.HidePowerShellBanner = chkHideBanner.Checked;
             prefs.AutoUpdateOnLaunch = chkAutoUpdate.Checked;
             ThemeManager.ApplyPreferencesLive(prefs);
         }

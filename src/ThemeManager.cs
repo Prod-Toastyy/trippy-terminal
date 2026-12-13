@@ -52,6 +52,8 @@ namespace TrippyTerminal
         public bool UseAcrylic;
         public int WindowOpacity;          // 40..100
         public int FontSize;               // 9..18
+        public bool HidePowerShellBanner;  // removes Windows PowerShell 5.1 copyright banner (-NoLogo)
+        public bool SlimEdgesNoScrollbar;  // 0px padding + hidden scrollbar (no black bars!)
 
         public UserPreferences()
         {
@@ -63,13 +65,15 @@ namespace TrippyTerminal
             UseAcrylic = false;
             WindowOpacity = 100;
             FontSize = 11;
+            HidePowerShellBanner = true;
+            SlimEdgesNoScrollbar = true;
         }
     }
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.5.0";
-        public const string AssetsVersion = "2.5.0";
+        public const string AppVersion = "2.6.0";
+        public const string AssetsVersion = "2.6.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -503,6 +507,8 @@ namespace TrippyTerminal
             prefs.AutoUpdateOnLaunch = GetBool(state, "autoUpdateOnLaunch", true);
             prefs.StylizedStatusBar = GetBool(state, "stylizedStatusBar", true);
             prefs.UseAcrylic = GetBool(state, "useAcrylic", false);
+            prefs.HidePowerShellBanner = GetBool(state, "hidePowerShellBanner", true);
+            prefs.SlimEdgesNoScrollbar = GetBool(state, "slimEdgesNoScrollbar", true);
             prefs.BackgroundIntensity = ClampInt(GetInt(state, "backgroundIntensity", 85), 20, 100);
             prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
             prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 40, 100);
@@ -535,6 +541,8 @@ namespace TrippyTerminal
             state["useAcrylic"] = prefs.UseAcrylic;
             state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
             state["fontSize"] = ClampInt(prefs.FontSize, 9, 18);
+            state["hidePowerShellBanner"] = prefs.HidePowerShellBanner;
+            state["slimEdgesNoScrollbar"] = prefs.SlimEdgesNoScrollbar;
             state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
@@ -636,6 +644,54 @@ namespace TrippyTerminal
             }
         }
 
+        private static void SyncProfileListOverrides(Dictionary<string, object> profiles, UserPreferences prefs, bool isResetToDefault)
+        {
+            object listObj;
+            if (profiles == null || !profiles.TryGetValue("list", out listObj)) return;
+            object[] listArr = listObj as object[];
+            if (listArr == null) return;
+
+            foreach (object item in listArr)
+            {
+                Dictionary<string, object> prof = item as Dictionary<string, object>;
+                if (prof == null) continue;
+
+                // Remove per-profile overrides so Acrylic, Opacity, Padding & Scrollbar always apply cleanly
+                if (!isResetToDefault)
+                {
+                    prof.Remove("useAcrylic");
+                    prof.Remove("opacity");
+                    if (prefs != null && prefs.SlimEdgesNoScrollbar)
+                    {
+                        prof.Remove("padding");
+                        prof.Remove("scrollbarState");
+                    }
+                }
+
+                // Toggle -NoLogo on PowerShell profiles to eliminate the copyright startup banner
+                object cmdObj;
+                if (prof.TryGetValue("commandline", out cmdObj) && cmdObj != null)
+                {
+                    string cmd = cmdObj.ToString();
+                    bool isPs = cmd.IndexOf("powershell.exe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                cmd.IndexOf("pwsh.exe", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isPs)
+                    {
+                        bool wantNoLogo = !isResetToDefault && prefs != null && prefs.HidePowerShellBanner;
+                        bool hasNoLogo = Regex.IsMatch(cmd, @"(?i)(^|\s)-NoLogo(\s|$)");
+                        if (wantNoLogo && !hasNoLogo)
+                        {
+                            prof["commandline"] = cmd.TrimEnd() + " -NoLogo";
+                        }
+                        else if (!wantNoLogo && hasNoLogo)
+                        {
+                            prof["commandline"] = Regex.Replace(cmd, @"(?i)\s+-NoLogo\b", "").Trim();
+                        }
+                    }
+                }
+            }
+        }
+
         private static void PatchWindowsTerminalVisualPrefs(UserPreferences prefs)
         {
             string wtPath = FindWindowsTerminalSettingsPath();
@@ -648,8 +704,14 @@ namespace TrippyTerminal
 
                 defaults["useAcrylic"] = prefs.UseAcrylic;
                 defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+                defaults["scrollbarState"] = prefs.SlimEdgesNoScrollbar ? "hidden" : "visible";
+                defaults["padding"] = prefs.SlimEdgesNoScrollbar ? "0" : "4";
+                root["alwaysShowTabs"] = !prefs.SlimEdgesNoScrollbar;
+
                 Dictionary<string, object> font = EnsureDict(defaults, "font");
                 font["size"] = ClampInt(prefs.FontSize, 9, 18);
+
+                SyncProfileListOverrides(profiles, prefs, false);
 
                 File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
             }
@@ -886,19 +948,21 @@ namespace TrippyTerminal
             Dictionary<string, object> profiles = EnsureDict(root, "profiles");
             Dictionary<string, object> defaults = EnsureDict(profiles, "defaults");
 
-            root["alwaysShowTabs"] = false;
+            UserPreferences prefs = GetPreferences();
+            root["alwaysShowTabs"] = !prefs.SlimEdgesNoScrollbar;
             defaults["experimental.retroTerminalEffect"] = false;
             defaults["experimental.pixelShaderPath"] = shaderForwardPath;
-            defaults["scrollbarState"] = "hidden";
-            defaults["padding"] = string.IsNullOrEmpty(padding) ? "4" : padding;
+            defaults["scrollbarState"] = prefs.SlimEdgesNoScrollbar ? "hidden" : "visible";
+            defaults["padding"] = prefs.SlimEdgesNoScrollbar ? "0" : (string.IsNullOrEmpty(padding) ? "4" : padding);
             defaults["background"] = string.IsNullOrEmpty(bgHex) ? "#13141F" : bgHex;
 
             Dictionary<string, object> font = EnsureDict(defaults, "font");
             font["face"] = "JetBrainsMono Nerd Font";
-            UserPreferences prefs = GetPreferences();
             font["size"] = ClampInt(prefs.FontSize, 9, 18);
             defaults["useAcrylic"] = prefs.UseAcrylic;
             defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+
+            SyncProfileListOverrides(profiles, prefs, false);
 
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
@@ -918,6 +982,8 @@ namespace TrippyTerminal
             defaults["useAcrylic"] = false;
             defaults["opacity"] = 100;
             defaults["scrollbarState"] = "visible";
+
+            SyncProfileListOverrides(profiles, null, true);
 
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
@@ -1053,7 +1119,10 @@ namespace TrippyTerminal
                 if (!string.IsNullOrEmpty(newThemeBlock))
                 {
                     if (content.Length > 0) content += "\n\n";
-                    content += "# --- TRIPPY-TERMINAL-THEME START ---\n" + newThemeBlock.Trim() + "\n# --- TRIPPY-TERMINAL-THEME END ---\n";
+                    string clearBannerLine = GetPreferences().HidePowerShellBanner
+                        ? "if (-not $global:__trippyBannerCleared) { $global:__trippyBannerCleared = $true; Clear-Host }\n"
+                        : "";
+                    content += "# --- TRIPPY-TERMINAL-THEME START ---\n" + clearBannerLine + newThemeBlock.Trim() + "\n# --- TRIPPY-TERMINAL-THEME END ---\n";
                 }
                 else if (content.Length > 0)
                 {
