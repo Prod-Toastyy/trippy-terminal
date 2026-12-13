@@ -100,18 +100,21 @@ namespace TrippyTerminal
                     return 0;
                 }
 
-                if (cmd == "--boxes" || cmd == "boxes" || cmd == "textboxes")
+                if (cmd == "--boxes" || cmd == "boxes" || cmd == "textboxes" || cmd == "readability")
                 {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
                     if (args.Length < 2)
                     {
-                        Console.WriteLine("Frosted text boxes are currently: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
-                        Console.WriteLine("Usage: trippy boxes on | off");
+                        Console.WriteLine("Text readability mode: " + prefs.TextReadabilityMode);
+                        Console.WriteLine("Usage: trippy boxes auto | off | shadow | halo | glass | cards");
                         return 0;
                     }
                     string mode = args[1].Trim().ToLowerInvariant();
-                    bool on = (mode == "on" || mode == "true" || mode == "1" || mode == "enable");
-                    ThemeManager.SetTextBoxesEnabled(on);
-                    Console.WriteLine("Frosted text boxes turned " + (on ? "ON" : "OFF") + " (Windows Terminal updates live).");
+                    if (mode == "on" || mode == "true" || mode == "1") mode = "auto";
+                    if (mode == "false" || mode == "0") mode = "off";
+                    prefs.TextReadabilityMode = mode;
+                    ThemeManager.ApplyPreferencesLive(prefs);
+                    Console.WriteLine("Text readability mode set to '" + mode + "' (Windows Terminal updates live).");
                     return 0;
                 }
 

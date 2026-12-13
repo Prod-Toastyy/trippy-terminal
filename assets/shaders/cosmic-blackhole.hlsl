@@ -1,4 +1,6 @@
-#define TRIPPY_TEXT_BOXES 1
+#define TRIPPY_TEXT_MODE 3
+#define TRIPPY_BG_INTENSITY 0.85
+#define TRIPPY_BLOOM_STRENGTH 0.70
 // Cosmic Black Hole: Gargantua-style swirling relativistic accretion disk,
 // photon ring around a dark event horizon, deep-space starfield, and cosmic nebula.
 Texture2D shaderTexture;
@@ -39,8 +41,26 @@ float fbm(float2 p) {
     return v;
 }
 
-#if TRIPPY_TEXT_BOXES
 float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    scene *= TRIPPY_BG_INTENSITY;
+#if TRIPPY_TEXT_MODE == 1
+    // Crisp dark text outline / drop shadow right behind every glyph
+    float2 px = max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float shadow = 0.0;
+    float2 offs[5] = {
+        float2(-1.3, 0.0), float2(1.3, 0.0), float2(0.0, -1.3),
+        float2(0.0, 1.3), float2(-1.6, -1.6)
+    };
+    [unroll]
+    for (int i = 0; i < 5; i++) {
+        float3 s = shaderTexture.Sample(samplerState, uv + offs[i] * px).rgb;
+        float dBg = length(s - Background.rgb);
+        float sl = dot(s, float3(0.299, 0.587, 0.114));
+        shadow = max(shadow, smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11)));
+    }
+    return scene * (1.0 - shadow * 0.92);
+#elif TRIPPY_TEXT_MODE >= 2
+    // 21-tap rounded dilation kernel around text & chat message blocks
     float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
     float m = 0.0;
     [unroll]
@@ -60,9 +80,20 @@ float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
     }
     float boxFill = smoothstep(0.16, 0.46, m);
     float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+#if TRIPPY_TEXT_MODE == 2
+    // Soft Dim Halo (no border)
+    return scene * lerp(1.0, 0.20, boxFill);
+#elif TRIPPY_TEXT_MODE == 3
+    // Frosted Glass Boxes + glowing themed rim
     return scene * lerp(1.0, 0.14, boxFill) + borderCol * boxBorder * 0.50;
-}
+#else
+    // High-Contrast Reading Cards (deep dark card + crisp rim)
+    return scene * lerp(1.0, 0.03, boxFill) + borderCol * boxBorder * 0.68;
 #endif
+#else
+    return scene;
+#endif
+}
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
@@ -121,10 +152,9 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float frontDisk = smoothstep(-0.02, 0.03, -p.y) * diskBand * 0.85;
     scene = lerp(scene, float3(0.0, 0.0, 0.0), horizon * (1.0 - frontDisk));
 
-#if TRIPPY_TEXT_BOXES
     float3 boxRim = lerp(float3(1.0, 0.72, 0.34), float3(0.55, 0.72, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 - Time * 1.1));
     scene = applyTextBox(scene, uv, boxRim);
-#endif
+
 
     color += scene * bgMask * 0.92;
 
@@ -136,7 +166,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
         shaderTexture.Sample(samplerState, uv + float2(0.0, px.y)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(0.0, px.y)).rgb
     ) * 0.25;
-    color += blur * 0.22;
+    color += blur * 0.22 * TRIPPY_BLOOM_STRENGTH;
 
     return float4(saturate(color), src.a);
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Text;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -32,6 +33,7 @@ namespace TrippyTerminal
         public Color PreviewColor2;
         public Color PreviewColor3;
         public Color AccentColor;
+        public bool DefaultNeedsReadability;
         public bool IsCustom;
 
         public override string ToString()
@@ -40,10 +42,34 @@ namespace TrippyTerminal
         }
     }
 
+    public class UserPreferences
+    {
+        public bool AutoUpdateOnLaunch;
+        public bool StylizedStatusBar;
+        public string TextReadabilityMode; // "auto", "off", "shadow", "halo", "glass", "cards"
+        public int BackgroundIntensity;    // 20..100
+        public int BloomStrength;          // 0..100
+        public bool UseAcrylic;
+        public int WindowOpacity;          // 40..100
+        public int FontSize;               // 9..18
+
+        public UserPreferences()
+        {
+            AutoUpdateOnLaunch = true;
+            StylizedStatusBar = true;
+            TextReadabilityMode = "auto";
+            BackgroundIntensity = 85;
+            BloomStrength = 70;
+            UseAcrylic = false;
+            WindowOpacity = 100;
+            FontSize = 11;
+        }
+    }
+
     public static class ThemeManager
     {
-        public const string AppVersion = "2.4.0";
-        public const string AssetsVersion = "2.4.0";
+        public const string AppVersion = "2.5.0";
+        public const string AssetsVersion = "2.5.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -207,6 +233,7 @@ namespace TrippyTerminal
             t.PreviewColor2 = c2;
             t.PreviewColor3 = c3;
             t.AccentColor = accent;
+            t.DefaultNeedsReadability = (shaderFile != "crt-chromatic.hlsl" && shaderFile != "pixel-snow.hlsl");
             t.IsCustom = false;
             return t;
         }
@@ -468,47 +495,165 @@ namespace TrippyTerminal
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
 
+        public static UserPreferences GetPreferences()
+        {
+            UserPreferences prefs = new UserPreferences();
+            Dictionary<string, object> state = ReadState();
+
+            prefs.AutoUpdateOnLaunch = GetBool(state, "autoUpdateOnLaunch", true);
+            prefs.StylizedStatusBar = GetBool(state, "stylizedStatusBar", true);
+            prefs.UseAcrylic = GetBool(state, "useAcrylic", false);
+            prefs.BackgroundIntensity = ClampInt(GetInt(state, "backgroundIntensity", 85), 20, 100);
+            prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
+            prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 40, 100);
+            prefs.FontSize = ClampInt(GetInt(state, "fontSize", 11), 9, 18);
+
+            object modeObj;
+            if (state.TryGetValue("textReadabilityMode", out modeObj) && modeObj != null)
+            {
+                prefs.TextReadabilityMode = modeObj.ToString().ToLowerInvariant();
+            }
+            else if (state.ContainsKey("textBoxes"))
+            {
+                bool legacy = GetBool(state, "textBoxes", true);
+                prefs.TextReadabilityMode = legacy ? "auto" : "off";
+            }
+
+            return prefs;
+        }
+
+        public static void SavePreferences(UserPreferences prefs)
+        {
+            if (prefs == null) return;
+            Directory.CreateDirectory(AppStateDir);
+            Dictionary<string, object> state = ReadState();
+            state["autoUpdateOnLaunch"] = prefs.AutoUpdateOnLaunch;
+            state["stylizedStatusBar"] = prefs.StylizedStatusBar;
+            state["textReadabilityMode"] = prefs.TextReadabilityMode;
+            state["backgroundIntensity"] = ClampInt(prefs.BackgroundIntensity, 20, 100);
+            state["bloomStrength"] = ClampInt(prefs.BloomStrength, 0, 100);
+            state["useAcrylic"] = prefs.UseAcrylic;
+            state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+            state["fontSize"] = ClampInt(prefs.FontSize, 9, 18);
+            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
+        }
+
+        public static void ApplyPreferencesLive(UserPreferences prefs)
+        {
+            SavePreferences(prefs);
+            SyncShaderPreferences(prefs);
+            PatchWindowsTerminalVisualPrefs(prefs);
+        }
+
+        private static bool GetBool(Dictionary<string, object> dict, string key, bool fallback)
+        {
+            object v;
+            if (dict.TryGetValue(key, out v) && v is bool) return (bool)v;
+            return fallback;
+        }
+
+        private static int GetInt(Dictionary<string, object> dict, string key, int fallback)
+        {
+            object v;
+            if (dict.TryGetValue(key, out v) && v != null)
+            {
+                int parsed;
+                if (int.TryParse(v.ToString(), out parsed)) return parsed;
+            }
+            return fallback;
+        }
+
+        private static int ClampInt(int val, int min, int max)
+        {
+            if (val < min) return min;
+            if (val > max) return max;
+            return val;
+        }
+
         public static bool GetTextBoxesEnabled()
         {
-            Dictionary<string, object> state = ReadState();
-            object val;
-            if (state.TryGetValue("textBoxes", out val) && val is bool)
-            {
-                return (bool)val;
-            }
-            return true;
+            string mode = GetPreferences().TextReadabilityMode;
+            return mode != "off";
         }
 
         public static void SetTextBoxesEnabled(bool enabled)
         {
-            Directory.CreateDirectory(AppStateDir);
-            Dictionary<string, object> state = ReadState();
-            state["textBoxes"] = enabled;
-            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
-            SyncTextBoxesFlagOnShaders(enabled);
+            UserPreferences prefs = GetPreferences();
+            prefs.TextReadabilityMode = enabled ? "auto" : "off";
+            ApplyPreferencesLive(prefs);
         }
 
-        public static void SyncTextBoxesFlagOnShaders(bool enabled)
+        private static int ResolveModeNumberForShader(string fileName, string modeStr)
         {
-            if (!Directory.Exists(ShadersDir)) return;
-            string replacement = enabled ? "#define TRIPPY_TEXT_BOXES 1" : "#define TRIPPY_TEXT_BOXES 0";
+            string m = (modeStr ?? "auto").ToLowerInvariant();
+            if (m == "off") return 0;
+            if (m == "shadow") return 1;
+            if (m == "halo") return 2;
+            if (m == "glass") return 3;
+            if (m == "cards") return 4;
+            // "auto": Trippy Aurora & Pixel Snow stay clean (0); intense shaders get Frosted Glass Boxes (3)
+            if (fileName.Equals("crt-chromatic.hlsl", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Equals("pixel-snow.hlsl", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+            return 3;
+        }
+
+        public static void SyncShaderPreferences(UserPreferences prefs)
+        {
+            if (prefs == null || !Directory.Exists(ShadersDir)) return;
+            string bgVal = (ClampInt(prefs.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string bloomVal = (ClampInt(prefs.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+
             foreach (string file in Directory.GetFiles(ShadersDir, "*.hlsl"))
             {
                 try
                 {
+                    string fileName = Path.GetFileName(file);
+                    int modeNum = ResolveModeNumberForShader(fileName, prefs.TextReadabilityMode);
                     string raw = File.ReadAllText(file, Encoding.ASCII);
-                    if (Regex.IsMatch(raw, @"(?m)^#define\s+TRIPPY_TEXT_BOXES\s+[01]\s*$"))
+                    string updated = raw;
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$"))
                     {
-                        string updated = Regex.Replace(raw, @"(?m)^#define\s+TRIPPY_TEXT_BOXES\s+[01]\s*$", replacement);
-                        if (updated != raw)
-                        {
-                            File.WriteAllText(file, updated, Encoding.ASCII);
-                        }
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$", "#define TRIPPY_TEXT_MODE " + modeNum);
+                    }
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$"))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$", "#define TRIPPY_BG_INTENSITY " + bgVal);
+                    }
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$"))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_BLOOM_STRENGTH " + bloomVal);
+                    }
+                    if (updated != raw)
+                    {
+                        File.WriteAllText(file, updated, Encoding.ASCII);
                     }
                 }
                 catch { }
             }
+        }
+
+        private static void PatchWindowsTerminalVisualPrefs(UserPreferences prefs)
+        {
+            string wtPath = FindWindowsTerminalSettingsPath();
+            if (wtPath == null) return;
+            try
+            {
+                Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(wtPath, Utf8NoBom));
+                Dictionary<string, object> profiles = EnsureDict(root, "profiles");
+                Dictionary<string, object> defaults = EnsureDict(profiles, "defaults");
+
+                defaults["useAcrylic"] = prefs.UseAcrylic;
+                defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+                Dictionary<string, object> font = EnsureDict(defaults, "font");
+                font["size"] = ClampInt(prefs.FontSize, 9, 18);
+
+                File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
+            }
+            catch { }
         }
 
         public static string GetActiveThemeId()
@@ -605,7 +750,7 @@ namespace TrippyTerminal
 
             if (shouldOverwrite)
             {
-                SyncTextBoxesFlagOnShaders(GetTextBoxesEnabled());
+                SyncShaderPreferences(GetPreferences());
                 SaveState(GetActiveThemeId(), AssetsVersion, null);
             }
         }
@@ -629,7 +774,8 @@ namespace TrippyTerminal
             if (theme == null) throw new ArgumentNullException("theme");
 
             EnsureBuiltInAssets(false);
-            SyncTextBoxesFlagOnShaders(GetTextBoxesEnabled());
+            UserPreferences prefs = GetPreferences();
+            SyncShaderPreferences(prefs);
             List<string> notes = new List<string>();
 
             if (applyWt)
@@ -749,7 +895,10 @@ namespace TrippyTerminal
 
             Dictionary<string, object> font = EnsureDict(defaults, "font");
             font["face"] = "JetBrainsMono Nerd Font";
-            if (!font.ContainsKey("size")) font["size"] = 11;
+            UserPreferences prefs = GetPreferences();
+            font["size"] = ClampInt(prefs.FontSize, 9, 18);
+            defaults["useAcrylic"] = prefs.UseAcrylic;
+            defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
 
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
@@ -766,6 +915,8 @@ namespace TrippyTerminal
             defaults.Remove("experimental.retroTerminalEffect");
             defaults.Remove("background");
             defaults.Remove("padding");
+            defaults["useAcrylic"] = false;
+            defaults["opacity"] = 100;
             defaults["scrollbarState"] = "visible";
 
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);

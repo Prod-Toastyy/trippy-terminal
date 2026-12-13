@@ -44,6 +44,7 @@ $appArgs += @(
     "$PSScriptRoot\src\ThemeManager.cs",
     "$PSScriptRoot\src\AutoUpdater.cs",
     "$PSScriptRoot\src\AiCliDialog.cs",
+    "$PSScriptRoot\src\CustomizeDialog.cs",
     "$PSScriptRoot\src\MainForm.cs",
     "$PSScriptRoot\src\Program.cs"
 )

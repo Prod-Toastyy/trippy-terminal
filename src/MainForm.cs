@@ -32,7 +32,7 @@ namespace TrippyTerminal
         private CheckBox chkWt;
         private CheckBox chkPrompt;
         private CheckBox chkStylizedBar;
-        private CheckBox chkTextBoxes;
+        private Button btnCustomize;
         private Button btnApply;
         private Button btnDefault;
         private Button btnInstallFont;
@@ -88,13 +88,17 @@ namespace TrippyTerminal
 
             this.Shown += delegate
             {
-                if (!this.skipAutoUpdate)
+                if (this.skipAutoUpdate)
                 {
-                    StartAutoUpdateCheck();
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Updated", Color.FromArgb(110, 224, 156));
+                }
+                else if (!ThemeManager.GetPreferences().AutoUpdateOnLaunch)
+                {
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Auto-update off (change in Customize)", Color.FromArgb(116, 124, 148));
                 }
                 else
                 {
-                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Updated", Color.FromArgb(110, 224, 156));
+                    StartAutoUpdateCheck();
                 }
             };
         }
@@ -239,22 +243,37 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnAiCli);
 
-            // Frosted Text Boxes option row (live-toggles shader text boxes!)
-            chkTextBoxes = CreateCheckBox("Frosted Text Boxes behind text & chat messages (easier reading)", 20, 276, 440, ThemeManager.GetTextBoxesEnabled());
-            chkTextBoxes.ForeColor = Color.FromArgb(196, 238, 212);
-            chkTextBoxes.CheckedChanged += delegate
+            // Customize & Preferences button (Readability modes, Acrylic, Brightness, Auto-Update!)
+            btnCustomize = new Button();
+            btnCustomize.Text = "\u2699  Customize Look, Text Readability & Preferences...";
+            btnCustomize.Location = new Point(20, 276);
+            btnCustomize.Size = new Size(440, 28);
+            btnCustomize.FlatStyle = FlatStyle.Flat;
+            btnCustomize.FlatAppearance.BorderSize = 1;
+            btnCustomize.FlatAppearance.BorderColor = BorderSubtle;
+            btnCustomize.FlatAppearance.MouseOverBackColor = SurfaceHover;
+            btnCustomize.BackColor = SurfaceDark;
+            btnCustomize.ForeColor = Color.FromArgb(198, 236, 214);
+            btnCustomize.Font = new Font("Segoe UI Semibold", 8.6f);
+            btnCustomize.Cursor = Cursors.Hand;
+            btnCustomize.Click += delegate
             {
-                ThemeManager.SetTextBoxesEnabled(chkTextBoxes.Checked);
-                SetStatus(chkTextBoxes.Checked
-                    ? "Frosted Text Boxes ON (Windows Terminal updated live)."
-                    : "Frosted Text Boxes OFF (full unfiltered background).", false);
+                using (CustomizeDialog dlg = new CustomizeDialog())
+                {
+                    dlg.ShowDialog(this);
+                }
+                UserPreferences p = ThemeManager.GetPreferences();
+                if (!p.AutoUpdateOnLaunch)
+                {
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Auto-update off", Color.FromArgb(116, 124, 148));
+                }
             };
-            this.Controls.Add(chkTextBoxes);
+            this.Controls.Add(btnCustomize);
 
             // Primary Action Buttons
             btnApply = new Button();
             btnApply.Text = "Apply Theme";
-            btnApply.Location = new Point(20, 310);
+            btnApply.Location = new Point(20, 314);
             btnApply.Size = new Size(228, 44);
             btnApply.FlatStyle = FlatStyle.Flat;
             btnApply.FlatAppearance.BorderSize = 0;
@@ -267,7 +286,7 @@ namespace TrippyTerminal
 
             btnDefault = new Button();
             btnDefault.Text = "Set to Default";
-            btnDefault.Location = new Point(260, 310);
+            btnDefault.Location = new Point(260, 314);
             btnDefault.Size = new Size(200, 44);
             btnDefault.FlatStyle = FlatStyle.Flat;
             btnDefault.FlatAppearance.BorderSize = 1;

@@ -9,7 +9,8 @@ A lightweight Windows desktop app & CLI switcher for animated **Windows Terminal
    - **Choose your install folder** (default: `%LOCALAPPDATA%\Programs\trippy-terminal`, no admin required).
    - **Automatic Prerequisites**: Installs **JetBrainsMono Nerd Font** (required for icons & stylized status bar glyphs) and portable **Node.js LTS** (if Stylized Status Bar is enabled).
    - **Optional Stylized Status Bar**: Choose whether to turn on the stylized status bar during install—or toggle it on/off anytime inside the app!
-   - **Auto-Updates**: Every time you open Trippy Terminal, it checks GitHub Releases and automatically updates itself + refreshes shaders when a new version is published.
+   - **Customize & Preferences Menu**: Fine-tune text readability (**Auto**, **Crisp Text Shadow**, **Soft Dim Halo**, **Frosted Glass Boxes**, **High-Contrast Cards**, or **Off**), **Shader Brightness**, **Phosphor Bloom**, **Windows Terminal Acrylic Blur**, **Window Opacity**, **Font Size**, and **Auto-Update on launch**—all live-reloaded!
+   - **Auto-Updates**: Checks GitHub Releases on open (silently skipped if offline, and toggleable in **Customize & Preferences**).
    - Adds the **`trippy`** terminal command, Start Menu shortcut, and a clean entry in Windows Installed Apps.
 
 *(Prefer a portable executable? Download `trippy-terminal.exe` from Releases—all 12 built-in shaders and statuslines are embedded inside the single `.exe`.)*
