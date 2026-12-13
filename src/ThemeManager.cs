@@ -108,8 +108,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.15.0";
-        public const string AssetsVersion = "2.15.0";
+        public const string AppVersion = "2.16.0";
+        public const string AssetsVersion = "2.16.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -341,7 +341,7 @@ namespace TrippyTerminal
                 "midnight-fireworks",
                 new string[] { "fireworks", "fw", "sparks", "midnight-fireworks" },
                 "Midnight Fireworks", "toastyy",
-                "Launching rockets bursting into radial sparkling fireworks & glitter trails",
+                "Harbor skyline & water reflections under golden willow & dual-ring chrysanthemum shells",
                 "midnight-fireworks.hlsl", "trippy-statusline.js", "midnight-fireworks",
                 "#080A18", "4", "midnight-fireworks",
                 Color.FromArgb(12, 14, 38), Color.FromArgb(255, 78, 132), Color.FromArgb(255, 208, 66),
@@ -359,9 +359,9 @@ namespace TrippyTerminal
 
             list.Add(MakeTheme(
                 "rgb-hyperdrive",
-                new string[] { "rgb", "rainbow", "hyperdrive", "warp" },
-                "RGB Hyperdrive", "toastyy",
-                "Full-spectrum swirling RGB plasma + hyperspace warp starfield + prism glow",
+                new string[] { "rgb", "prism", "rainbow", "hyperdrive", "warp" },
+                "RGB Prism", "toastyy",
+                "Obsidian glass with holographic liquid-chrome caustics, flowing RGB silk ribbons & motes",
                 "rgb-hyperdrive.hlsl", "trippy-statusline.js", "rgb-hyperdrive",
                 "#0B0B14", "5", "rgb-hyperdrive",
                 Color.FromArgb(230, 38, 92), Color.FromArgb(32, 208, 155), Color.FromArgb(120, 72, 255),

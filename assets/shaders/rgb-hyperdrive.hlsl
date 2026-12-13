@@ -4,8 +4,8 @@
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
 #define TRIPPY_ANIM_SPEED 1.00
-// RGB Hyperdrive (Revamped): Silky full-spectrum neon RGB plasma waves + smooth hyperspace
-// warp streaks + rainbow prism edge glow, tuned for vibrant readability.
+// RGB Prism (Rebuilt): Sleek obsidian glass with domain-warped holographic iridescent silk
+// ribbons, thin-film chromatic interference sheen, soft prismatic bokeh motes, and breathing RGB rim.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -22,28 +22,49 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
-float3 rainbow(float h) {
-    float3 k = frac(float3(h, h + 2.0 / 3.0, h + 1.0 / 3.0));
-    float3 p = abs(k * 6.0 - 3.0);
-    return saturate(p - 1.0);
+float noise2D(float2 p) {
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
 }
 
-float warpStars(float2 p, float t) {
-    float r = length(p);
-    float a = atan2(p.y, p.x);
-    float sectors = 44.0;
-    float sectorId = floor((a + 3.14159265) / 6.2831853 * sectors);
-    float sectorFrac = frac((a + 3.14159265) / 6.2831853 * sectors) - 0.5;
+float fbm(float2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * noise2D(p);
+        p = p * 2.02 + float2(2.7, 5.3);
+        a *= 0.5;
+    }
+    return v;
+}
 
-    float rnd = hash21(float2(sectorId, 17.3));
-    float z = frac(rnd - t * (0.36 + rnd * 0.44));
-    float radial = (1.0 - z) * 0.95;
+// Smooth, rich cosine iridescent palette (thin-film interference — never garish or muddy!)
+float3 prismPalette(float x) {
+    return 0.52 + 0.48 * cos(6.283185 * (x + float3(0.00, 0.33, 0.67)));
+}
 
-    float dRadial = abs(r - radial);
-    float streakLen = 0.03 + (1.0 - z) * 0.13;
-    float inStreak = exp(-dRadial / max(streakLen * 0.45, 0.005)) * exp(-sectorFrac * sectorFrac * 68.0);
-    float fadeCenter = smoothstep(0.06, 0.26, r);
-    return inStreak * fadeCenter * (1.0 - z);
+// Subtle floating holographic prism light-motes (smooth circles, zero squares)
+float3 prismMotes(float2 uvAspect, float scale, float speed, float t, float seed) {
+    float2 st = uvAspect * scale;
+    st.y += t * speed;
+    st.x += sin(st.y * 0.55 + t * 0.6 + seed) * 0.30;
+    float2 id = floor(st);
+    float2 gv = frac(st) - 0.5;
+    float rnd = hash21(id + seed);
+    if (rnd < 0.78) return float3(0.0, 0.0, 0.0);
+
+    float2 off = (float2(hash21(id + seed + 5.1), hash21(id + seed + 19.7)) - 0.5) * 0.48;
+    float d = length(gv - off);
+    float glow = exp(-d * d * 240.0) + exp(-d * 16.0) * 0.28;
+    float tw = 0.50 + 0.50 * sin(t * 2.8 + rnd * 45.0);
+    float3 col = prismPalette(frac(rnd * 3.7 + t * 0.12));
+    return col * glow * tw;
 }
 
 float2 applyWavyUv(float2 uv) {
@@ -162,7 +183,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
-    float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
+    float2 uvAspect = float2(uv.x * aspect, uv.y);
 
     float4 src = sampleTerminalCrt(uv);
     float3 color = src.rgb;
@@ -171,38 +192,60 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.3);
 
-    // Swirling full-spectrum RGB plasma (smooth & balanced behind text)
-    float v1 = sin(p.x * 4.2 + t * 0.72);
-    float v2 = sin(p.y * 4.6 - t * 0.58);
-    float v3 = sin((p.x + p.y) * 3.5 + t * 0.48);
-    float v4 = sin(length(p) * 6.5 - t * 1.15);
-    float plasmaHue = frac((v1 + v2 + v3 + v4) * 0.14 + t * 0.06);
-    float3 plasma = rainbow(plasmaHue) * 0.20;
+    // 1. Deep liquid-obsidian velvet base (super clean & readable behind code!)
+    float3 scene = float3(0.014, 0.014, 0.026);
 
-    // Smooth hyperspace rainbow star streaks (2 layers)
-    float s1 = warpStars(p, t * 0.80);
-    float s2 = warpStars(float2(p.x * 1.2, p.y * 1.2), t * 1.15 + 3.7);
-    float3 warpCol = rainbow(frac(atan2(p.y, p.x) / 6.283185 + t * 0.20)) * (s1 * 0.68 + s2 * 0.42);
+    // 2. Domain-warped holographic oil-slick / liquid-chrome interference field
+    float2 q = float2(
+        fbm(uvAspect * 1.9 + float2(t * 0.11, -t * 0.08)),
+        fbm(uvAspect * 1.9 + float2(-t * 0.09, t * 0.12) + float2(4.2, 1.8))
+    );
+    float f = fbm(uvAspect * 2.2 + q * 2.1 + float2(t * 0.05, t * 0.04));
 
-    // Animated RGB prism edge glow
+    // Silky iridescent caustics along thin-film ridges (liquid chrome RGB sheen!)
+    float ridge = 1.0 - abs(f * 2.0 - 1.0);
+    float caustic = pow(max(ridge, 0.0001), 4.2);
+    float3 iridCol = prismPalette(f * 1.45 + q.x * 0.55 - t * 0.08);
+    scene += iridCol * (0.09 + caustic * 0.34);
+
+    // 3. 3 sleek flowing luminous RGB silk light-ribbons gliding across the obsidian glass
+    [unroll]
+    for (int i = 0; i < 3; i++) {
+        float fi = (float)i;
+        float centerY = 0.24 + fi * 0.26
+            + sin(uv.x * (2.6 + fi * 0.7) + t * (0.42 + fi * 0.12) + fi * 2.1) * 0.11
+            + cos(uv.x * 5.2 - t * 0.28 + q.y * 2.8) * 0.055;
+        float dist = abs(uv.y - centerY);
+        float ribbonCore = exp(-dist * 34.0);
+        float ribbonHalo = exp(-dist * 9.5) * 0.32;
+        float3 rCol = prismPalette(uv.x * 0.65 + fi * 0.31 - t * 0.14);
+        scene += rCol * (ribbonCore * 0.44 + ribbonHalo * 0.28);
+        scene += float3(0.95, 0.96, 1.0) * pow(max(ribbonCore, 0.0001), 3.0) * 0.18;
+    }
+
+    // 4. Floating prismatic light-motes
+    scene += prismMotes(uvAspect, 11.0, 0.045, t, 3.3) * 0.45
+           + prismMotes(uvAspect + 2.4, 19.0, 0.030, t + 5.0, 17.9) * 0.30;
+
+    // 5. Sleek breathing RGB glass edge rim
     float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-    float border = 1.0 - smoothstep(0.0, 0.014, edgeDist);
-    float3 borderCol = rainbow(frac((uv.x + uv.y) * 1.2 - t * 0.28)) * border * 0.52;
+    float border = exp(-edgeDist * 115.0);
+    float3 borderCol = prismPalette(uv.x * 0.7 + uv.y * 0.5 - t * 0.22);
+    scene += borderCol * border * 0.55;
 
-    float3 scene = float3(0.016, 0.016, 0.032) + plasma + warpCol + borderCol;
-    float3 boxRim = rainbow(frac((uv.x * 0.8 + uv.y * 0.5) - t * 0.28));
+    float3 boxRim = borderCol;
     float _boxIn = 0.0;
-    color = applyTextBox(color, scene, bgMask, uv, boxRim, _boxIn);
+    color = applyTextBox(color, scene * 0.92, bgMask, uv, boxRim, _boxIn);
 
-    // Neon bloom
-    float2 px = 1.6 / max(Resolution, float2(1.0, 1.0));
+    // Subtle prism bloom
+    float2 px = 1.5 / max(Resolution, float2(1.0, 1.0));
     float3 blur = (
         shaderTexture.Sample(samplerState, uv + float2(px.x, 0.0)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(px.x, 0.0)).rgb +
         shaderTexture.Sample(samplerState, uv + float2(0.0, px.y)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(0.0, px.y)).rgb
     ) * 0.25;
-    color += blur * 0.22 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
+    color += blur * 0.20 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
 
     color = applyCrtScanlines(color, uv);
 

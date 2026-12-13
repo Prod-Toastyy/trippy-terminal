@@ -203,26 +203,56 @@
         ctx.stroke();
       }
     } else if (theme === 'midnight-fireworks') {
+      // Midnight Harbor Fireworks: skyline + starry sky + willow/chrysanthemum shells + harbor water reflection
+      const wl = h * 0.76;
+      const sky = ctx.createLinearGradient(0, 0, 0, wl);
+      sky.addColorStop(0, '#050716');
+      sky.addColorStop(1, '#120d26');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, wl);
+      const water = ctx.createLinearGradient(0, wl, 0, h);
+      water.addColorStop(0, '#0f0c24');
+      water.addColorStop(1, '#040611');
+      ctx.fillStyle = water;
+      ctx.fillRect(0, wl, w, h - wl);
       for (let b = 0; b < 4; b++) {
-        const cycle = 3.2 + b * 0.35;
-        const lt = (t + b * 1.1) % cycle;
-        const bid = Math.floor((t + b * 1.1) / cycle) + b * 13;
+        const cycle = 4.2 + b * 0.4;
+        const lt = (t + b * 1.4) % cycle;
+        const bid = Math.floor((t + b * 1.4) / cycle) + b * 13;
         const bx = (((bid * 97) % 72) + 14) * 0.01 * w;
-        const by = (((bid * 53) % 45) + 15) * 0.01 * h;
+        const by = (((bid * 53) % 42) + 14) * 0.01 * wl;
         const prog = lt / cycle;
+        const isWillow = (bid % 3) === 0;
         const hue = (bid * 0.27) % 1;
-        const rad = Math.min(w, h) * 0.22 * (1 - Math.exp(-prog * 4.5));
-        const alpha = Math.max(0, Math.pow(1 - prog, 1.5));
-        ctx.strokeStyle = hsv(hue, 0.85, 1, alpha * 0.85);
-        ctx.lineWidth = 2;
-        for (let s = 0; s < 18; s++) {
-          const a = (s / 18) * Math.PI * 2;
-          const grav = prog * prog * 42;
-          ctx.beginPath();
-          ctx.moveTo(bx + Math.cos(a) * rad * 0.65, by + Math.sin(a) * rad * 0.65 + grav * 0.7);
-          ctx.lineTo(bx + Math.cos(a) * rad, by + Math.sin(a) * rad + grav);
-          ctx.stroke();
+        const rad = Math.min(w, wl) * (isWillow ? 0.30 : 0.24) * (1 - Math.exp(-prog * 4.2));
+        const alpha = Math.max(0, Math.pow(1 - prog, isWillow ? 1.35 : 1.7));
+        const strokeCol = isWillow ? `rgba(255,204,96,${alpha * 0.85})` : hsv(hue, 0.82, 1, alpha * 0.85);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.8;
+        for (let s = 0; s < 22; s++) {
+          const a = (s / 22) * Math.PI * 2 + (s % 3) * 0.08;
+          const layer = (s % 3 === 0) ? 0.58 : 1.0;
+          const grav = prog * prog * (isWillow ? 58 : 34);
+          const x1 = bx + Math.cos(a) * rad * layer * (isWillow ? 0.55 : 0.72);
+          const y1 = by + Math.sin(a) * rad * layer * (isWillow ? 0.55 : 0.72) + grav * 0.58;
+          const x2 = bx + Math.cos(a) * rad * layer;
+          const y2 = by + Math.sin(a) * rad * layer + grav;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         }
+        // Harbor water shimmer reflection
+        const ry = wl + (wl - by) * 0.32;
+        const rg = ctx.createRadialGradient(bx, ry, 2, bx, ry, rad * 0.9);
+        rg.addColorStop(0, isWillow ? `rgba(255,190,82,${alpha * 0.36})` : hsv(hue, 0.82, 1, alpha * 0.34));
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(bx - rad, wl, rad * 2, h - wl);
+      }
+      // Subtle city skyline silhouette along harbor edge
+      ctx.fillStyle = '#070914';
+      const bw = Math.max(12, Math.floor(w / 36));
+      for (let i = 0; i * bw < w + bw; i++) {
+        const bh = 8 + ((i * 37) % 28);
+        ctx.fillRect(i * bw, wl - bh, bw - 1, bh);
       }
     } else if (theme === 'liquid-gold') {
       const g = ctx.createLinearGradient(0, 0, w, h);
@@ -247,18 +277,27 @@
         ctx.beginPath(); ctx.arc((sx + w) % w, sy, 2, 0, Math.PI * 2); ctx.fill();
       }
     } else if (theme === 'rgb-hyperdrive') {
-      const cx = w * 0.5, cy = h * 0.5;
-      const maxR = Math.hypot(cx, cy);
-      for (let i = 0; i < 42; i++) {
-        const a = (i / 42) * Math.PI * 2;
-        const p = (t * (0.45 + (i % 5) * 0.08) + i * 0.17) % 1;
-        const r1 = p * maxR * 0.85;
-        const r2 = r1 + 14 + p * 48;
-        ctx.strokeStyle = hsv((i / 42) + t * 0.15, 0.9, 1, p * 0.78);
-        ctx.lineWidth = 2;
+      // RGB Prism: sleek obsidian glass + 3 glowing holographic iridescent silk ribbons
+      ctx.fillStyle = '#090912';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 3; i++) {
+        const baseY = h * (0.24 + i * 0.26);
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0.0, hsv((t * 0.10 + i * 0.31) % 1, 0.85, 1, 0.38));
+        grad.addColorStop(0.5, hsv((t * 0.10 + i * 0.31 + 0.33) % 1, 0.85, 1, 0.44));
+        grad.addColorStop(1.0, hsv((t * 0.10 + i * 0.31 + 0.66) % 1, 0.85, 1, 0.38));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 26;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.moveTo(-20, baseY);
+        ctx.bezierCurveTo(
+          w * 0.33, baseY + Math.sin(t * (0.65 + i * 0.15) + i * 2) * 58,
+          w * 0.66, baseY - Math.cos(t * (0.55 + i * 0.12) + i) * 58,
+          w + 20, baseY
+        );
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 3;
         ctx.stroke();
       }
     } else if (theme === 'sakura-pink') {

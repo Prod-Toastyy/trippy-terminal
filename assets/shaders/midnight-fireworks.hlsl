@@ -4,8 +4,9 @@
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 0
 #define TRIPPY_ANIM_SPEED 1.00
-// Midnight Fireworks (Revamped): Smooth pinpoint starry midnight sky (zero squares!)
-// with graceful multi-color launching rockets, glowing spark trails, and twilight glow.
+// Midnight Harbor Fireworks (Rebuilt): Staggered chrysanthemum & weeping-willow fireworks
+// with illuminated smoke puffs, glowing city skyline silhouettes, pinpoint stars,
+// and shimmering harbor water reflections along the bottom.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -35,13 +36,24 @@ float2 hash12(float p) {
     return frac((p3.xx + p3.yz) * p3.zy);
 }
 
+float noise2D(float2 p) {
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+
 float3 hsv2rgb(float h, float s, float v) {
     float3 k = frac(float3(h, h + 2.0 / 3.0, h + 1.0 / 3.0));
     float3 p = abs(k * 6.0 - 3.0);
     return v * lerp(float3(1.0, 1.0, 1.0), saturate(p - 1.0), s);
 }
 
-// Smooth pinpoint circular starfield (never draws square cells!)
+// Smooth pinpoint circular starfield (zero squares!)
 float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t, float seed) {
     float2 st = uvAspect * gridScale;
     float2 id = floor(st);
@@ -49,59 +61,85 @@ float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t,
     float rnd = hash21(id + seed);
     if (rnd < density) return float3(0.0, 0.0, 0.0);
 
-    float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.62;
+    float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.60;
     float d = length(gv - off);
-    float size = lerp(0.026, 0.056, frac(rnd * 29.3));
+    float size = lerp(0.024, 0.050, frac(rnd * 29.3));
     float core = exp(-d * d / (size * size * 0.25));
-    float halo = exp(-d / (size * 1.45)) * 0.28;
-    float tw = 0.55 + 0.45 * sin(t * (1.8 + frac(rnd * 7.1) * 2.2) + rnd * 62.8);
+    float halo = exp(-d / (size * 1.45)) * 0.24;
+    float tw = 0.55 + 0.45 * sin(t * (1.7 + frac(rnd * 7.1) * 2.0) + rnd * 62.8);
     float3 starCol = lerp(float3(0.76, 0.85, 1.0), float3(1.0, 0.90, 0.78), frac(rnd * 17.3));
     return starCol * (core + halo) * tw;
 }
 
-float3 fireworkBurst(float2 p, float t, float seed) {
-    float cycle = 3.8 + hash11(seed * 7.1) * 1.3;
-    float localT = fmod(t + seed * 1.93, cycle);
-    float burstId = floor((t + seed * 1.93) / cycle) + seed * 13.7;
+// Rich realistic firework shell (alternates dual-ring Chrysanthemum & weeping Golden Willow)
+float3 fireworkShell(float2 p, float t, float seed) {
+    float cycle = 4.4 + hash11(seed * 7.1) * 1.4;
+    float shiftT = t + seed * 2.31;
+    float localT = fmod(shiftT, cycle);
+    float burstId = floor(shiftT / cycle) + seed * 19.7;
 
     float2 rnd = hash12(burstId);
-    float2 center = float2((rnd.x - 0.5) * 1.15, 0.02 + rnd.y * 0.34);
+    float2 center = float2((rnd.x - 0.5) * 1.25, 0.08 + rnd.y * 0.28);
+    float launchX = center.x + (hash11(burstId + 5.1) - 0.5) * 0.14;
 
-    float launchDur = 0.78;
+    float launchDur = 0.85;
     float3 col = float3(0.0, 0.0, 0.0);
-    float hue = frac(hash11(burstId * 3.17) + seed * 0.27);
-    float3 baseCol = hsv2rgb(hue, 0.86, 1.0);
-    float3 accentCol = hsv2rgb(frac(hue + 0.14), 0.74, 1.0);
+
+    // Pick shell archetype: ~38% luxury Golden Willow, ~62% dual-color Chrysanthemum
+    float shellType = hash11(burstId * 1.91);
+    bool isWillow = (shellType < 0.38);
+
+    float hue = frac(hash11(burstId * 3.17) + seed * 0.29);
+    float3 baseCol   = isWillow ? float3(1.00, 0.76, 0.30) : hsv2rgb(hue, 0.82, 1.0);
+    float3 accentCol = isWillow ? float3(1.00, 0.92, 0.68) : hsv2rgb(frac(hue + 0.18), 0.72, 1.0);
 
     if (localT < launchDur) {
         float lt = localT / launchDur;
-        float2 rocketPos = lerp(float2(center.x * 0.9, -0.52), center, 1.0 - (1.0 - lt) * (1.0 - lt));
-        float d = length(p - rocketPos);
-        float head = exp(-d * 78.0);
-        float trail = 0.0;
-        if (p.y < rocketPos.y && p.y > rocketPos.y - 0.16) {
-            float dx = abs(p.x - rocketPos.x);
-            float ty = (rocketPos.y - p.y) / 0.16;
-            trail = exp(-dx * 125.0) * (1.0 - ty) * 0.65;
-        }
-        col += float3(1.0, 0.86, 0.58) * (head + trail);
+        float ease = 1.0 - pow(max(1.0 - lt, 0.0001), 2.2);
+        float2 rocketPos = float2(lerp(launchX, center.x, ease), lerp(-0.26, center.y, ease));
+        float2 prevPos   = float2(lerp(launchX, center.x, max(ease - 0.12, 0.0)), lerp(-0.26, center.y, max(ease - 0.12, 0.0)));
+
+        float2 pa = p - prevPos;
+        float2 ba = rocketPos - prevPos;
+        float h = saturate(dot(pa, ba) / max(dot(ba, ba), 0.00001));
+        float dSeg = length(pa - ba * h);
+        float dHead = length(p - rocketPos);
+
+        float tailFlick = 0.65 + 0.35 * sin(t * 32.0 + h * 14.0);
+        float streak = exp(-dSeg * 195.0) * h * tailFlick * 0.65;
+        float head = exp(-dHead * 115.0) * 0.95;
+        col += float3(1.00, 0.84, 0.52) * (head + streak);
     } else {
         float bt = (localT - launchDur) / (cycle - launchDur);
-        float fade = pow(max(1.0 - bt, 0.0001), 1.65);
+        float fade = pow(max(1.0 - bt, 0.0001), isWillow ? 1.35 : 1.75);
 
-        float flash = exp(-bt * 10.5) * exp(-length(p - center) * 6.8);
-        col += lerp(float3(1.0, 0.95, 0.84), baseCol, 0.55) * flash * 0.85;
+        // Quick bright burst flash + soft illuminated smoke cloud lingering behind sparks
+        float dC = length(p - center);
+        float flash = exp(-bt * 12.0) * exp(-dC * 8.0);
+        float smokeN = noise2D((p - center) * 14.0 + float2(burstId, -bt * 1.4));
+        float smoke = exp(-dC * 5.2) * smoothstep(0.02, 0.25, bt) * pow(max(1.0 - bt, 0.0001), 1.2) * (0.5 + 0.5 * smokeN);
+        col += lerp(float3(1.0, 0.96, 0.88), baseCol, 0.5) * flash * 0.72;
+        col += baseCol * smoke * 0.16;
 
-        float gravity = 0.21 * bt * bt;
-        float expand = 0.31 * (1.0 - exp(-bt * 3.9));
+        // Air drag exponential deceleration + natural gravity droop
+        float drag = 1.0 - exp(-bt * (isWillow ? 3.4 : 4.6));
+        float maxRad = isWillow ? 0.34 : 0.29;
+        float grav = (isWillow ? 0.28 : 0.17) * bt * bt;
+        float tailLag = isWillow ? 0.66 : 0.80;
 
-        for (int i = 0; i < 28; i++) {
+        // 34 sparks with organic spherical 3D depth projection (looks truly 3D, not a flat ring!)
+        for (int i = 0; i < 34; i++) {
             float fi = (float)i;
-            float ang = (fi / 28.0) * 6.283185 + hash11(burstId + fi * 1.31) * 0.22;
-            float spd = 0.45 + 0.55 * hash11(burstId * 2.1 + fi * 3.7);
-            float2 dir = float2(cos(ang), sin(ang));
-            float2 sparkPos = center + dir * expand * spd - float2(0.0, gravity);
-            float2 prevPos  = center + dir * expand * spd * 0.84 - float2(0.0, gravity * 0.78);
+            float r1 = hash11(burstId * 1.3 + fi * 2.17);
+            float r2 = hash11(burstId * 2.7 + fi * 4.31);
+            float ang = (fi / 34.0) * 6.283185 + (r1 - 0.5) * 0.24;
+
+            // 3D sphere projection creates realistic inner & outer depth layers
+            float shellLayer = (i < 12) ? (0.42 + 0.24 * r2) : (0.72 + 0.34 * r2);
+            float2 dir = float2(cos(ang), sin(ang)) * shellLayer;
+
+            float2 sparkPos = center + dir * (maxRad * drag) - float2(0.0, grav);
+            float2 prevPos  = center + dir * (maxRad * drag * tailLag) - float2(0.0, grav * (tailLag * tailLag));
 
             float2 pa = p - prevPos;
             float2 ba = sparkPos - prevPos;
@@ -109,17 +147,30 @@ float3 fireworkBurst(float2 p, float t, float seed) {
             float dSeg = length(pa - ba * h);
             float dHead = length(p - sparkPos);
 
-            float sparkle = 0.60 + 0.40 * sin(t * 18.0 + fi * 9.3 + burstId * 5.0);
-            float streak = exp(-dSeg * 145.0) * (0.35 + 0.65 * h);
-            float dotGlow = exp(-dHead * 95.0);
+            // Organic late-stage crackling glitter strobe
+            float strobe = smoothstep(0.30, 0.85, bt) * pow(max(0.5 + 0.5 * sin(t * 22.0 + fi * 13.7 + burstId * 7.0), 0.0001), 3.0);
+            float sparkle = (0.58 + 0.42 * sin(t * 14.0 + fi * 7.3 + burstId * 3.0)) + strobe * 0.85;
 
-            float3 sCol = lerp(baseCol, accentCol, frac(fi * 0.37));
-            sCol = lerp(sCol, float3(1.0, 0.97, 0.88), dotGlow * 0.55);
-            col += sCol * (streak * 0.42 + dotGlow * 0.80) * fade * sparkle;
+            float streak = exp(-dSeg * (isWillow ? 165.0 : 190.0)) * (0.20 + 0.80 * h);
+            float headGlow = exp(-dHead * 115.0);
+
+            float3 sCol = (i < 12) ? accentCol : baseCol;
+            sCol = lerp(sCol, float3(1.0, 0.97, 0.90), saturate(headGlow * 0.65 + strobe * 0.55));
+            col += sCol * (streak * (isWillow ? 0.52 : 0.38) + headGlow * 0.78) * fade * sparkle;
         }
     }
-
     return col;
+}
+
+// Distant harbor city skyline height along horizon
+float skylineHeight(float x) {
+    float bx = floor(x * 38.0);
+    float h1 = hash11(bx * 3.7 + 1.2);
+    float h2 = hash11(floor(x * 19.0) * 5.3 + 9.1);
+    float bldg = (h1 > 0.32 ? (0.025 + h1 * 0.075) : 0.015) * (0.55 + 0.45 * h2);
+    // Cluster tallest towers gently toward left/right flanks so center stays open
+    float flank = 0.55 + 0.45 * smoothstep(0.08, 0.42, abs(x - 0.5));
+    return bldg * flank;
 }
 
 float2 applyWavyUv(float2 uv) {
@@ -239,28 +290,69 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
     float2 uvAspect = float2(uv.x * aspect, uv.y);
-    float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
 
     float4 src = sampleTerminalCrt(uv);
     float3 color = src.rgb;
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.3);
 
-    // Midnight sky with soft horizon glow
-    float3 scene = lerp(float3(0.010, 0.014, 0.042), float3(0.036, 0.022, 0.072), uv.y);
+    float waterLine = 0.76;
+    float3 scene = float3(0.0, 0.0, 0.0);
 
-    // Smooth pinpoint twinkling stars (zero squares!)
-    float starFade = 1.0 - smoothstep(0.55, 0.85, uv.y);
-    if (starFade > 0.001) {
-        scene += (smoothStarLayer(uvAspect, 18.0, 0.84, t, 19.1) * 0.45
-                + smoothStarLayer(uvAspect + 2.7, 32.0, 0.88, t * 0.85, 73.7) * 0.32) * starFade;
+    if (uv.y < waterLine) {
+        float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
+        float ty = uv.y / waterLine;
+        scene = lerp(float3(0.008, 0.012, 0.036), float3(0.030, 0.022, 0.068), pow(max(ty, 0.0001), 1.4));
+
+        // Pinpoint starry midnight sky
+        float starFade = 1.0 - smoothstep(0.58, 0.94, ty);
+        if (starFade > 0.001) {
+            scene += (smoothStarLayer(uvAspect, 20.0, 0.85, t, 19.1) * 0.42
+                    + smoothStarLayer(uvAspect + 2.7, 34.0, 0.89, t * 0.85, 73.7) * 0.28) * starFade;
+        }
+
+        // 4 staggered realistic firework shells (Golden Willows + dual-ring Chrysanthemums)
+        float3 fw = fireworkShell(p, t, 1.0)
+                  + fireworkShell(p, t, 2.9)
+                  + fireworkShell(p, t, 5.1)
+                  + fireworkShell(p, t, 7.6);
+        scene += fw * 0.78;
+
+        // Distant city skyline silhouette along the harbor edge with tiny warm window lights
+        float sh = skylineHeight(uv.x);
+        float cityTop = waterLine - sh;
+        float cityMask = smoothstep(cityTop - 0.003, cityTop + 0.003, uv.y);
+        if (cityMask > 0.001) {
+            float3 cityCol = float3(0.010, 0.012, 0.024);
+            // Tiny warm lit city windows
+            float2 wGrid = float2(uv.x * 220.0, (waterLine - uv.y) * 140.0);
+            float2 wId = floor(wGrid);
+            float2 wF = frac(wGrid) - 0.5;
+            float wOn = step(0.76, hash21(wId + 4.3)) * step(abs(wF.x), 0.24) * step(abs(wF.y), 0.22);
+            float margin = step(0.006, waterLine - uv.y) * step(0.005, uv.y - cityTop);
+            cityCol += float3(1.0, 0.80, 0.44) * wOn * margin * 0.45;
+            scene = lerp(scene, cityCol, cityMask * 0.95);
+        }
+    } else {
+        // Calm midnight harbor water reflecting the fireworks & skyline in liquid ripples!
+        float dy = max(uv.y - waterLine, 0.002);
+        float rip = sin(uv.y * 120.0 - t * 3.2 + noise2D(float2(uv.x * 16.0, dy * 35.0)) * 5.0) * (0.004 + dy * 0.025);
+        float reflY = waterLine - dy * 1.85;
+        float2 pRefl = float2((uv.x + rip - 0.5) * aspect, 0.5 - reflY);
+
+        float3 waterBase = lerp(float3(0.024, 0.020, 0.056), float3(0.008, 0.010, 0.024), saturate(dy * 4.0));
+        float3 fwRefl = (fireworkShell(pRefl, t, 1.0)
+                       + fireworkShell(pRefl, t, 2.9)
+                       + fireworkShell(pRefl, t, 5.1)
+                       + fireworkShell(pRefl, t, 7.6)) * 0.48;
+
+        // Subtle warm harbor city reflection shimmer near the shoreline
+        float shoreGlow = exp(-dy * 18.0) * (0.65 + 0.35 * sin(uv.x * 60.0 + t * 2.0));
+        scene = waterBase + fwRefl * (0.65 + 0.35 * sin(dy * 180.0 - t * 4.0)) + float3(0.28, 0.19, 0.12) * shoreGlow * 0.30;
     }
 
-    // 4 staggered graceful fireworks bursts
-    scene += fireworkBurst(p, t, 1.0) * 0.78;
-    scene += fireworkBurst(p, t, 2.7) * 0.78;
-    scene += fireworkBurst(p, t, 4.9) * 0.78;
-    scene += fireworkBurst(p, t, 7.3) * 0.74;
+    // Subtle shoreline mist line
+    scene += float3(0.18, 0.14, 0.28) * exp(-abs(uv.y - waterLine) * 85.0) * 0.30;
 
     float3 boxRim = hsv2rgb(frac(uv.x * 0.45 + t * 0.12), 0.75, 1.0);
     float _boxIn = 0.0;
