@@ -40,6 +40,9 @@ Get-ChildItem "$PSScriptRoot\assets\shaders\*.hlsl" | Sort-Object Name | ForEach
 Get-ChildItem "$PSScriptRoot\assets\statuslines\*.js" | Sort-Object Name | ForEach-Object {
     $appArgs += "/resource:$($_.FullName),$($_.Name)"
 }
+Get-ChildItem "$PSScriptRoot\assets\vscode\*" | Sort-Object Name | ForEach-Object {
+    $appArgs += "/resource:$($_.FullName),$($_.Name)"
+}
 
 $appArgs += @(
     "$PSScriptRoot\src\AssemblyInfo.cs",

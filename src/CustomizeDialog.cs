@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
@@ -23,6 +24,7 @@ namespace TrippyTerminal
         private CheckBox chkSlimEdges;
         private CheckBox chkHideBanner;
         private CheckBox chkVsCode;
+        private CheckBox chkVsCodeAnim;
         private CheckBox chkAutoUpdate;
         private Button btnCheckNow;
         private Label lblFeedback;
@@ -46,7 +48,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
-            this.ClientSize = UiTheme.Sz(680, 594);
+            this.ClientSize = UiTheme.Sz(680, 626);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -73,7 +75,7 @@ namespace TrippyTerminal
             this.Controls.Add(hdr);
 
             // === CARD 1: VISUALS, CRT & READABILITY (clean 2-column layout) ===
-            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 356);
+            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 386);
             this.Controls.Add(cardVis);
 
             cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_crt_&_readability", 16, 10, 600));
@@ -119,8 +121,35 @@ namespace TrippyTerminal
             chkVsCode = UiTheme.CreateCheck(vsLabel, 16, 324, 608, 22, true, UiTheme.Surface, UiTheme.LofiMint);
             cardVis.Controls.Add(chkVsCode);
 
+            chkVsCodeAnim = UiTheme.CreateCheck("vscode_animated_visuals (experimental: canvas bg + CRT/wavy)", 16, 352, 466, 24, false, UiTheme.Surface, UiTheme.LofiPeach);
+            chkVsCodeAnim.CheckedChanged += delegate
+            {
+                if (chkVsCodeAnim.Checked)
+                {
+                    chkVsCode.Checked = true;
+                    ShowFeedback("[>>] Install 'Custom CSS & JS Loader', then Ctrl+Shift+P -> Enable Custom CSS and JS!", false);
+                }
+            };
+            cardVis.Controls.Add(chkVsCodeAnim);
+
+            Button btnGetExt = UiTheme.CreateButton("[ get_extension ]", 488, 350, 136, 26, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
+            btnGetExt.Font = UiTheme.Mono(7.7f, FontStyle.Bold);
+            btnGetExt.Click += delegate
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("vscode:extension/be5invis.vscode-custom-css") { UseShellExecute = true });
+                    ShowFeedback("[ok] Opening Custom CSS and JS Loader in VS Code! After install, run: Enable Custom CSS and JS.", false);
+                }
+                catch
+                {
+                    try { Process.Start(new ProcessStartInfo("https://marketplace.visualstudio.com/items?itemName=be5invis.vscode-custom-css") { UseShellExecute = true }); } catch { }
+                }
+            };
+            cardVis.Controls.Add(btnGetExt);
+
             // === CARD 2: APP PREFERENCES ===
-            Panel cardPref = UiTheme.CreateCard(20, 440, 640, 76);
+            Panel cardPref = UiTheme.CreateCard(20, 470, 640, 76);
             this.Controls.Add(cardPref);
 
             cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. app_preferences", 16, 10, 300));
@@ -136,15 +165,15 @@ namespace TrippyTerminal
             // Feedback line
             lblFeedback = new Label();
             lblFeedback.UseMnemonic = false;
-            lblFeedback.Location = UiTheme.Pt(20, 524);
-            lblFeedback.Size = UiTheme.Sz(640, 20);
+            lblFeedback.Location = UiTheme.Pt(20, 554);
+            lblFeedback.Size = UiTheme.Sz(640, 22);
             lblFeedback.ForeColor = UiTheme.TextMuted;
-            lblFeedback.Font = UiTheme.Mono(7.9f);
-            lblFeedback.Text = "[>>] note: VS Code gets font/colors/prompt/status bar (HLSL shaders are WT-only).";
+            lblFeedback.Font = UiTheme.Mono(7.8f);
+            lblFeedback.Text = "[>>] tip: click [ apply_live ] to preview in Windows Terminal & VS Code.";
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Buttons
-            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 550, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 582, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
@@ -156,16 +185,18 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 550, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 582, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
             btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
                 ApplyCurrent();
-                ShowFeedback("[ok] applied live to Windows Terminal & VS Code!", false);
+                ShowFeedback(chkVsCodeAnim.Checked
+                    ? "[ok] applied! In VS Code run Ctrl+Shift+P -> Enable Custom CSS and JS (or Reload Window)."
+                    : "[ok] applied live to Windows Terminal & VS Code!", false);
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 550, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 582, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
@@ -271,6 +302,7 @@ namespace TrippyTerminal
             chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
             chkHideBanner.Checked = prefs.HidePowerShellBanner;
             chkVsCode.Checked = prefs.SyncVsCodeTerminal;
+            chkVsCodeAnim.Checked = prefs.VsCodeAnimatedVisuals;
             chkAutoUpdate.Checked = prefs.AutoUpdateOnLaunch;
         }
 
@@ -289,6 +321,7 @@ namespace TrippyTerminal
             prefs.SlimEdgesNoScrollbar = chkSlimEdges.Checked;
             prefs.HidePowerShellBanner = chkHideBanner.Checked;
             prefs.SyncVsCodeTerminal = chkVsCode.Checked;
+            prefs.VsCodeAnimatedVisuals = chkVsCodeAnim.Checked;
             prefs.AutoUpdateOnLaunch = chkAutoUpdate.Checked;
             ThemeManager.ApplyPreferencesLive(prefs);
         }

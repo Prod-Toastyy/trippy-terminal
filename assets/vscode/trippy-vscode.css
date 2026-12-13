@@ -1,0 +1,67 @@
+/* Trippy Terminal — VS Code Animated Terminal Overlay (Experimental)
+ * Requires: Custom CSS and JS Loader (be5invis.vscode-custom-css)
+ */
+
+.terminal-outer-container,
+.integrated-terminal,
+.terminal-wrapper {
+  position: relative !important;
+}
+
+/* Let our animated canvas shine cleanly behind xterm text */
+.terminal-outer-container .xterm-viewport,
+.terminal-outer-container .xterm,
+.terminal-wrapper .xterm-viewport,
+.terminal-wrapper .xterm,
+.pane-body.integrated-terminal .xterm-viewport {
+  background-color: transparent !important;
+}
+
+.terminal-outer-container .xterm-screen,
+.terminal-wrapper .xterm-screen {
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+canvas.trippy-vscode-canvas {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  display: block !important;
+}
+
+/* Optional CRT scanlines overlay (scaled by --trippy-crt-opacity from config) */
+.terminal-outer-container::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+  opacity: var(--trippy-crt-opacity, 0.25) !important;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.26) 3px,
+    rgba(0, 0, 0, 0.26) 4px
+  ) !important;
+}
+
+/* Optional subtle wavy side-to-side terminal text animation */
+@keyframes trippyVscodeWave {
+  0%, 100% { transform: translateX(0px); }
+  25% { transform: translateX(1.1px); }
+  75% { transform: translateX(-1.1px); }
+}
+
+.trippy-wavy-on .terminal-outer-container .xterm-screen {
+  animation: trippyVscodeWave 3.8s ease-in-out infinite !important;
+}
+
+/* Optional subtle phosphor bloom on terminal text */
+.trippy-bloom-on .terminal-outer-container .xterm-rows {
+  text-shadow: 0 0 6px rgba(180, 210, 255, var(--trippy-bloom-alpha, 0.28)) !important;
+}

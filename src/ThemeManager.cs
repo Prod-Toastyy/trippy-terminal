@@ -57,6 +57,7 @@ namespace TrippyTerminal
         public bool HidePowerShellBanner;  // removes Windows PowerShell 5.1 copyright banner (-NoLogo)
         public bool SlimEdgesNoScrollbar;  // 0px padding + hidden scrollbar (no black bars!)
         public bool SyncVsCodeTerminal;    // applies theme colors, Nerd Font, font size & -NoLogo to VS Code terminal
+        public bool VsCodeAnimatedVisuals; // experimental: injects animated canvas + CRT/wavy CSS via Custom CSS Loader
 
         public UserPreferences()
         {
@@ -73,13 +74,14 @@ namespace TrippyTerminal
             HidePowerShellBanner = true;
             SlimEdgesNoScrollbar = true;
             SyncVsCodeTerminal = true;
+            VsCodeAnimatedVisuals = false;
         }
     }
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.10.0";
-        public const string AssetsVersion = "2.10.0";
+        public const string AppVersion = "2.11.0";
+        public const string AssetsVersion = "2.11.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -116,6 +118,11 @@ namespace TrippyTerminal
         public static string AppStateDir
         {
             get { return Path.Combine(UserProfileDir, ".trippy-terminal"); }
+        }
+
+        public static string VsCodeAssetsDir
+        {
+            get { return Path.Combine(AppStateDir, "vscode"); }
         }
 
         public static string StateFilePath
@@ -526,6 +533,7 @@ namespace TrippyTerminal
             prefs.HidePowerShellBanner = GetBool(state, "hidePowerShellBanner", true);
             prefs.SlimEdgesNoScrollbar = GetBool(state, "slimEdgesNoScrollbar", true);
             prefs.SyncVsCodeTerminal = GetBool(state, "syncVsCodeTerminal", true);
+            prefs.VsCodeAnimatedVisuals = GetBool(state, "vsCodeAnimatedVisuals", false);
             prefs.BackgroundIntensity = ClampInt(GetInt(state, "backgroundIntensity", 85), 20, 100);
             prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
             prefs.CrtStrength = ClampInt(GetInt(state, "crtStrength", 45), 0, 100);
@@ -571,6 +579,7 @@ namespace TrippyTerminal
             state["hidePowerShellBanner"] = prefs.HidePowerShellBanner;
             state["slimEdgesNoScrollbar"] = prefs.SlimEdgesNoScrollbar;
             state["syncVsCodeTerminal"] = prefs.SyncVsCodeTerminal;
+            state["vsCodeAnimatedVisuals"] = prefs.VsCodeAnimatedVisuals;
             state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
@@ -713,6 +722,43 @@ namespace TrippyTerminal
             return string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B);
         }
 
+        public static void EnsureVsCodeAssets(ThemeInfo theme, UserPreferences prefs)
+        {
+            Directory.CreateDirectory(VsCodeAssetsDir);
+            ExtractEmbeddedResource("trippy-vscode.css", Path.Combine(VsCodeAssetsDir, "trippy-vscode.css"), Utf8NoBom);
+            ExtractEmbeddedResource("trippy-vscode.js", Path.Combine(VsCodeAssetsDir, "trippy-vscode.js"), Utf8NoBom);
+
+            string themeId = (theme != null && !string.IsNullOrEmpty(theme.Id)) ? theme.Id : "matrix-aurora";
+            string shaderFile = (theme != null && !string.IsNullOrEmpty(theme.ShaderFileName)) ? theme.ShaderFileName : "";
+            string bgHex = (theme != null && !string.IsNullOrEmpty(theme.BackgroundHex)) ? theme.BackgroundHex : "#0A101D";
+            double intensity = (prefs != null ? ClampInt(prefs.BackgroundIntensity, 20, 100) : 85) / 100.0;
+            double crt = (prefs != null ? ClampInt(prefs.CrtStrength, 0, 100) : 45) / 100.0;
+            double bloom = (prefs != null ? ClampInt(prefs.BloomStrength, 0, 100) : 70) / 100.0;
+            bool wavy = (prefs != null) && (ResolveWavyForShader(shaderFile, prefs.WavyTextMode) == 1);
+
+            string cfgJs = "window.__TRIPPY_VSCODE_CONFIG = {\n"
+                + "  theme: \"" + themeId + "\",\n"
+                + "  bg: \"" + bgHex + "\",\n"
+                + "  intensity: " + intensity.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  crt: " + crt.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  bloom: " + bloom.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  wavy: " + (wavy ? "true" : "false") + "\n"
+                + "};\n";
+
+            File.WriteAllText(Path.Combine(VsCodeAssetsDir, "trippy-vscode-config.js"), cfgJs, Utf8NoBom);
+        }
+
+        private static string ToFileUri(string fullPath)
+        {
+            return "file:///" + fullPath.Replace('\\', '/');
+        }
+
+        private static bool IsTrippyVsCodeImport(string uri)
+        {
+            if (string.IsNullOrEmpty(uri)) return false;
+            return uri.IndexOf("trippy-vscode", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         public static int PatchVsCodeTerminals(ThemeInfo theme, UserPreferences prefs)
         {
             if (theme == null) return 0;
@@ -722,6 +768,16 @@ namespace TrippyTerminal
             string bgHex = string.IsNullOrEmpty(theme.BackgroundHex) ? "#13141F" : theme.BackgroundHex;
             int fontSize = (prefs != null) ? ClampInt(prefs.FontSize, 9, 18) : 11;
             bool hideBanner = (prefs == null || prefs.HidePowerShellBanner);
+            bool animated = (prefs != null && prefs.VsCodeAnimatedVisuals);
+
+            if (animated)
+            {
+                EnsureVsCodeAssets(theme, prefs);
+            }
+
+            string cssUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode.css"));
+            string cfgUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode-config.js"));
+            string jsUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode.js"));
 
             foreach (string path in paths)
             {
@@ -731,10 +787,11 @@ namespace TrippyTerminal
                     Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(path, Utf8NoBom));
                     root["terminal.integrated.fontFamily"] = "JetBrainsMono Nerd Font";
                     root["terminal.integrated.fontSize"] = fontSize;
-                    root["terminal.integrated.gpuAcceleration"] = "on";
+                    // DOM renderer + transparent bg lets our animated canvas show behind xterm cleanly!
+                    root["terminal.integrated.gpuAcceleration"] = animated ? "off" : "on";
 
                     Dictionary<string, object> colors = EnsureDict(root, "workbench.colorCustomizations");
-                    colors["terminal.background"] = bgHex;
+                    colors["terminal.background"] = animated ? "#00000000" : bgHex;
                     colors["terminal.foreground"] = "#ECE8F8";
                     colors["terminalCursor.foreground"] = accentHex;
                     colors["terminal.border"] = accentHex;
@@ -746,6 +803,35 @@ namespace TrippyTerminal
                         Dictionary<string, object> psProf = EnsureDict(profiles, "PowerShell");
                         psProf["source"] = "PowerShell";
                         psProf["args"] = new object[] { "-NoLogo" };
+                    }
+
+                    // Manage vscode_custom_css.imports cleanly
+                    List<object> imports = new List<object>();
+                    object impObj;
+                    if (root.TryGetValue("vscode_custom_css.imports", out impObj))
+                    {
+                        object[] arr = impObj as object[];
+                        if (arr != null)
+                        {
+                            foreach (object item in arr)
+                            {
+                                string s = item != null ? item.ToString() : "";
+                                if (!IsTrippyVsCodeImport(s) && s.Length > 0) imports.Add(s);
+                            }
+                        }
+                    }
+
+                    if (animated)
+                    {
+                        imports.Add(cssUri);
+                        imports.Add(cfgUri);
+                        imports.Add(jsUri);
+                        root["vscode_custom_css.imports"] = imports.ToArray();
+                    }
+                    else
+                    {
+                        if (imports.Count > 0) root["vscode_custom_css.imports"] = imports.ToArray();
+                        else root.Remove("vscode_custom_css.imports");
                     }
 
                     File.WriteAllText(path, JsonHelper.PrettySerialize(root), Utf8NoBom);
@@ -783,6 +869,23 @@ namespace TrippyTerminal
                     {
                         profiles.Remove("PowerShell");
                         if (profiles.Count == 0) root.Remove("terminal.integrated.profiles.windows");
+                    }
+
+                    object impObj;
+                    if (root.TryGetValue("vscode_custom_css.imports", out impObj))
+                    {
+                        object[] arr = impObj as object[];
+                        List<object> kept = new List<object>();
+                        if (arr != null)
+                        {
+                            foreach (object item in arr)
+                            {
+                                string s = item != null ? item.ToString() : "";
+                                if (!IsTrippyVsCodeImport(s) && s.Length > 0) kept.Add(s);
+                            }
+                        }
+                        if (kept.Count > 0) root["vscode_custom_css.imports"] = kept.ToArray();
+                        else root.Remove("vscode_custom_css.imports");
                     }
 
                     File.WriteAllText(path, JsonHelper.PrettySerialize(root), Utf8NoBom);
