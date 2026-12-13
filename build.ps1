@@ -24,13 +24,18 @@ $argsList = @(
     "/r:System.Core.dll",
     "/r:System.Drawing.dll",
     "/r:System.Windows.Forms.dll",
-    "/r:System.Web.Extensions.dll",
-    "/resource:$PSScriptRoot\assets\shaders\crt-chromatic.hlsl,crt-chromatic.hlsl",
-    "/resource:$PSScriptRoot\assets\shaders\winter-campfire.hlsl,winter-campfire.hlsl",
-    "/resource:$PSScriptRoot\assets\shaders\pixel-snow.hlsl,pixel-snow.hlsl",
-    "/resource:$PSScriptRoot\assets\statuslines\agy-tokyo-trippy.js,agy-tokyo-trippy.js",
-    "/resource:$PSScriptRoot\assets\statuslines\agy-winter-campfire.js,agy-winter-campfire.js",
-    "/resource:$PSScriptRoot\assets\statuslines\tokyo-trippy-statusline.js,tokyo-trippy-statusline.js",
+    "/r:System.Web.Extensions.dll"
+)
+
+# Auto-embed every shader and statusline asset into the single .exe
+Get-ChildItem "$PSScriptRoot\assets\shaders\*.hlsl" | Sort-Object Name | ForEach-Object {
+    $argsList += "/resource:$($_.FullName),$($_.Name)"
+}
+Get-ChildItem "$PSScriptRoot\assets\statuslines\*.js" | Sort-Object Name | ForEach-Object {
+    $argsList += "/resource:$($_.FullName),$($_.Name)"
+}
+
+$argsList += @(
     "$PSScriptRoot\src\JsonHelper.cs",
     "$PSScriptRoot\src\ThemeManager.cs",
     "$PSScriptRoot\src\MainForm.cs",

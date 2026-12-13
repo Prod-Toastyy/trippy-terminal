@@ -18,6 +18,7 @@ namespace TrippyTerminal
         public string ShaderResourceName;
         public string StatuslineFileName;
         public string StatuslineResourceName;
+        public string StatuslineArgs;
         public string BackgroundHex;
         public string Padding;
         public string PromptStyle;
@@ -35,6 +36,7 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
+        public const string AssetsVersion = "2.0.0";
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         public static string UserProfileDir
@@ -92,66 +94,156 @@ namespace TrippyTerminal
             return paths;
         }
 
+        private static ThemeInfo MakeTheme(
+            string id, string[] aliases, string displayName, string description,
+            string shaderFile, string statusFile, string statusArgs,
+            string bgHex, string padding, string promptStyle,
+            Color c1, Color c2, Color c3, Color accent)
+        {
+            ThemeInfo t = new ThemeInfo();
+            t.Id = id;
+            t.Aliases = aliases;
+            t.DisplayName = displayName;
+            t.Description = description;
+            t.ShaderFileName = shaderFile;
+            t.ShaderResourceName = shaderFile;
+            t.StatuslineFileName = statusFile;
+            t.StatuslineResourceName = statusFile;
+            t.StatuslineArgs = statusArgs;
+            t.BackgroundHex = bgHex;
+            t.Padding = padding;
+            t.PromptStyle = promptStyle;
+            t.PreviewColor1 = c1;
+            t.PreviewColor2 = c2;
+            t.PreviewColor3 = c3;
+            t.AccentColor = accent;
+            t.IsCustom = false;
+            return t;
+        }
+
         public static List<ThemeInfo> GetThemes()
         {
             List<ThemeInfo> list = new List<ThemeInfo>();
 
-            ThemeInfo aurora = new ThemeInfo();
-            aurora.Id = "trippy-aurora";
-            aurora.Aliases = new string[] { "trippy", "aurora", "crt", "tokyo" };
-            aurora.DisplayName = "Trippy Aurora";
-            aurora.Description = "Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow statusline";
-            aurora.ShaderFileName = "crt-chromatic.hlsl";
-            aurora.ShaderResourceName = "crt-chromatic.hlsl";
-            aurora.StatuslineFileName = "agy-tokyo-trippy.js";
-            aurora.StatuslineResourceName = "agy-tokyo-trippy.js";
-            aurora.BackgroundHex = "#13141F";
-            aurora.Padding = "4";
-            aurora.PromptStyle = "trippy";
-            aurora.PreviewColor1 = Color.FromArgb(88, 22, 132);
-            aurora.PreviewColor2 = Color.FromArgb(14, 118, 138);
-            aurora.PreviewColor3 = Color.FromArgb(145, 22, 92);
-            aurora.AccentColor = Color.FromArgb(182, 86, 255);
-            aurora.IsCustom = false;
-            list.Add(aurora);
+            list.Add(MakeTheme(
+                "matrix-aurora",
+                new string[] { "matrix", "katakana", "neo", "matrix-aurora" },
+                "Matrix Aurora",
+                "Mirrored half-width Katakana + digits/symbols/Latin rain + Aurora Borealis",
+                "matrix-aurora.hlsl", "trippy-statusline.js", "matrix-aurora",
+                "#040C0A", "4", "matrix-aurora",
+                Color.FromArgb(4, 24, 18), Color.FromArgb(14, 175, 92), Color.FromArgb(88, 42, 185),
+                Color.FromArgb(24, 212, 110)));
 
-            ThemeInfo winter = new ThemeInfo();
-            winter.Id = "winter-campfire";
-            winter.Aliases = new string[] { "winter", "campfire", "fire", "christmas", "holiday" };
-            winter.DisplayName = "Winter Campfire";
-            winter.Description = "Falling snow + center campfire & sparks + red/green rainbow boxed UI";
-            winter.ShaderFileName = "winter-campfire.hlsl";
-            winter.ShaderResourceName = "winter-campfire.hlsl";
-            winter.StatuslineFileName = "agy-winter-campfire.js";
-            winter.StatuslineResourceName = "agy-winter-campfire.js";
-            winter.BackgroundHex = "#0A101D";
-            winter.Padding = "6";
-            winter.PromptStyle = "winter";
-            winter.PreviewColor1 = Color.FromArgb(16, 28, 56);
-            winter.PreviewColor2 = Color.FromArgb(228, 92, 24);
-            winter.PreviewColor3 = Color.FromArgb(22, 168, 86);
-            winter.AccentColor = Color.FromArgb(238, 84, 58);
-            winter.IsCustom = false;
-            list.Add(winter);
+            list.Add(MakeTheme(
+                "winter-campfire",
+                new string[] { "winter", "campfire", "fire", "christmas", "holiday" },
+                "Winter Campfire",
+                "Detailed 6-point crystal snowflakes + snowy pines + campfire + red/green UI",
+                "winter-campfire.hlsl", "agy-winter-campfire.js", null,
+                "#0A101D", "6", "winter",
+                Color.FromArgb(14, 26, 54), Color.FromArgb(228, 92, 24), Color.FromArgb(22, 168, 86),
+                Color.FromArgb(238, 84, 58)));
 
-            ThemeInfo pixelSnow = new ThemeInfo();
-            pixelSnow.Id = "pixel-snow";
-            pixelSnow.Aliases = new string[] { "snow", "pixel", "pixelsnow", "pixel-snow" };
-            pixelSnow.DisplayName = "Pixel Snow";
-            pixelSnow.Description = "Retro chunky 2px pixel snowfall + deep navy tint + glittering snowflake bar";
-            pixelSnow.ShaderFileName = "pixel-snow.hlsl";
-            pixelSnow.ShaderResourceName = "pixel-snow.hlsl";
-            pixelSnow.StatuslineFileName = "tokyo-trippy-statusline.js";
-            pixelSnow.StatuslineResourceName = "tokyo-trippy-statusline.js";
-            pixelSnow.BackgroundHex = "#070B18";
-            pixelSnow.Padding = "4";
-            pixelSnow.PromptStyle = "pixel-snow";
-            pixelSnow.PreviewColor1 = Color.FromArgb(10, 18, 48);
-            pixelSnow.PreviewColor2 = Color.FromArgb(72, 130, 224);
-            pixelSnow.PreviewColor3 = Color.FromArgb(185, 222, 255);
-            pixelSnow.AccentColor = Color.FromArgb(88, 166, 255);
-            pixelSnow.IsCustom = false;
-            list.Add(pixelSnow);
+            list.Add(MakeTheme(
+                "pixel-snow",
+                new string[] { "snow", "pixel", "pixelsnow", "pixel-snow" },
+                "Pixel Snow",
+                "Detailed 8-bit crystal snowflake sprites + starlight + glittery snow bar",
+                "pixel-snow.hlsl", "tokyo-trippy-statusline.js", null,
+                "#070B18", "4", "pixel-snow",
+                Color.FromArgb(10, 18, 48), Color.FromArgb(72, 130, 224), Color.FromArgb(185, 222, 255),
+                Color.FromArgb(88, 166, 255)));
+
+            list.Add(MakeTheme(
+                "trippy-aurora",
+                new string[] { "trippy", "aurora", "crt", "tokyo" },
+                "Trippy Aurora",
+                "Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow bar",
+                "crt-chromatic.hlsl", "agy-tokyo-trippy.js", null,
+                "#13141F", "4", "trippy",
+                Color.FromArgb(88, 22, 132), Color.FromArgb(14, 118, 138), Color.FromArgb(145, 22, 92),
+                Color.FromArgb(182, 86, 255)));
+
+            list.Add(MakeTheme(
+                "midnight-fireworks",
+                new string[] { "fireworks", "fw", "sparks", "midnight-fireworks" },
+                "Midnight Fireworks",
+                "Launching rockets bursting into radial sparkling fireworks & glitter trails",
+                "midnight-fireworks.hlsl", "trippy-statusline.js", "midnight-fireworks",
+                "#080A18", "4", "midnight-fireworks",
+                Color.FromArgb(12, 14, 38), Color.FromArgb(255, 78, 132), Color.FromArgb(255, 208, 66),
+                Color.FromArgb(255, 92, 138)));
+
+            list.Add(MakeTheme(
+                "liquid-gold",
+                new string[] { "gold", "24k", "luxury", "liquid-gold" },
+                "Liquid Gold",
+                "Molten 24k metallic gold caustics over obsidian velvet + floating gold dust",
+                "liquid-gold.hlsl", "trippy-statusline.js", "liquid-gold",
+                "#0C0A06", "5", "liquid-gold",
+                Color.FromArgb(24, 18, 8), Color.FromArgb(215, 162, 34), Color.FromArgb(255, 232, 140),
+                Color.FromArgb(228, 174, 38)));
+
+            list.Add(MakeTheme(
+                "rgb-hyperdrive",
+                new string[] { "rgb", "rainbow", "hyperdrive", "warp" },
+                "RGB Hyperdrive",
+                "Full-spectrum swirling RGB plasma + hyperspace warp starfield + prism glow",
+                "rgb-hyperdrive.hlsl", "trippy-statusline.js", "rgb-hyperdrive",
+                "#0B0B14", "5", "rgb-hyperdrive",
+                Color.FromArgb(230, 38, 92), Color.FromArgb(32, 208, 155), Color.FromArgb(120, 72, 255),
+                Color.FromArgb(46, 210, 238)));
+
+            list.Add(MakeTheme(
+                "sakura-pink",
+                new string[] { "pink", "sakura", "rose", "blossom" },
+                "Sakura Pink Neon",
+                "Hot-pink & rose twilight glow + tumbling cherry blossom petals + bokeh",
+                "sakura-pink.hlsl", "trippy-statusline.js", "sakura-pink",
+                "#180814", "5", "sakura-pink",
+                Color.FromArgb(48, 10, 38), Color.FromArgb(238, 64, 156), Color.FromArgb(255, 182, 218),
+                Color.FromArgb(245, 88, 174)));
+
+            list.Add(MakeTheme(
+                "purple-ocean",
+                new string[] { "purple", "ocean", "waves", "violet", "water" },
+                "Purple Ocean Waves",
+                "Royal violet sky & lavender moon over 5 animated rolling purple ocean waves",
+                "purple-ocean.hlsl", "trippy-statusline.js", "purple-ocean",
+                "#0D061A", "4", "purple-ocean",
+                Color.FromArgb(28, 10, 62), Color.FromArgb(128, 52, 218), Color.FromArgb(218, 155, 255),
+                Color.FromArgb(164, 88, 255)));
+
+            list.Add(MakeTheme(
+                "cyber-synthwave",
+                new string[] { "synthwave", "cyber", "outrun", "vapor", "grid" },
+                "Cyber Synthwave",
+                "Outrun segmented retro sunset + scrolling 3D neon laser grid + scanlines",
+                "cyber-synthwave.hlsl", "trippy-statusline.js", "cyber-synthwave",
+                "#0E051A", "4", "cyber-synthwave",
+                Color.FromArgb(36, 10, 62), Color.FromArgb(255, 42, 148), Color.FromArgb(20, 224, 245),
+                Color.FromArgb(255, 58, 165)));
+
+            list.Add(MakeTheme(
+                "volcanic-lava",
+                new string[] { "lava", "magma", "volcano", "obsidian" },
+                "Volcanic Magma",
+                "Cracked obsidian basalt crust with glowing molten lava fissures & embers",
+                "volcanic-lava.hlsl", "trippy-statusline.js", "volcanic-lava",
+                "#110806", "4", "volcanic-lava",
+                Color.FromArgb(24, 10, 8), Color.FromArgb(228, 68, 16), Color.FromArgb(255, 195, 52),
+                Color.FromArgb(245, 92, 28)));
+
+            list.Add(MakeTheme(
+                "cosmic-blackhole",
+                new string[] { "blackhole", "space", "cosmic", "gargantua", "nebula" },
+                "Cosmic Black Hole",
+                "Gargantua swirling relativistic accretion disk + lensed starfield & nebula",
+                "cosmic-blackhole.hlsl", "trippy-statusline.js", "cosmic-blackhole",
+                "#050610", "4", "cosmic-blackhole",
+                Color.FromArgb(8, 10, 26), Color.FromArgb(238, 126, 36), Color.FromArgb(95, 138, 245),
+                Color.FromArgb(245, 156, 62)));
 
             // Auto-discover any extra custom .hlsl shaders in ~/.terminal-shaders/
             if (Directory.Exists(ShadersDir))
@@ -182,6 +274,7 @@ namespace TrippyTerminal
                     custom.ShaderResourceName = null;
                     custom.StatuslineFileName = null;
                     custom.StatuslineResourceName = null;
+                    custom.StatuslineArgs = null;
                     custom.BackgroundHex = "#10131C";
                     custom.Padding = "4";
                     custom.PromptStyle = "none";
@@ -231,23 +324,28 @@ namespace TrippyTerminal
             return null;
         }
 
-        public static string GetActiveThemeId()
+        private static Dictionary<string, object> ReadState()
         {
             try
             {
                 if (File.Exists(StateFilePath))
                 {
-                    Dictionary<string, object> state = JsonHelper.ParseObject(File.ReadAllText(StateFilePath, Utf8NoBom));
-                    object activeObj;
-                    if (state.TryGetValue("activeTheme", out activeObj) && activeObj != null)
-                    {
-                        return activeObj.ToString();
-                    }
+                    return JsonHelper.ParseObject(File.ReadAllText(StateFilePath, Utf8NoBom));
                 }
             }
             catch { }
+            return new Dictionary<string, object>();
+        }
 
-            // Fallback: detect from Windows Terminal settings.json
+        public static string GetActiveThemeId()
+        {
+            Dictionary<string, object> state = ReadState();
+            object activeObj;
+            if (state.TryGetValue("activeTheme", out activeObj) && activeObj != null)
+            {
+                return activeObj.ToString();
+            }
+
             try
             {
                 string wtPath = FindWindowsTerminalSettingsPath();
@@ -279,39 +377,60 @@ namespace TrippyTerminal
             return "default";
         }
 
-        private static void SaveActiveThemeId(string themeId)
+        private static void SaveState(string themeId, string assetsVer)
         {
             Directory.CreateDirectory(AppStateDir);
-            Dictionary<string, object> state = new Dictionary<string, object>();
+            Dictionary<string, object> state = ReadState();
             state["activeTheme"] = themeId;
+            if (!string.IsNullOrEmpty(assetsVer)) state["assetsVersion"] = assetsVer;
             state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
 
-        public static void EnsureBuiltInAssets(bool overwrite)
+        public static void EnsureBuiltInAssets(bool forceOverwrite)
         {
             Directory.CreateDirectory(ShadersDir);
             Directory.CreateDirectory(ClaudeDir);
 
+            bool shouldOverwrite = forceOverwrite;
+            if (!shouldOverwrite)
+            {
+                Dictionary<string, object> state = ReadState();
+                object verObj;
+                if (!state.TryGetValue("assetsVersion", out verObj) || verObj == null || verObj.ToString() != AssetsVersion)
+                {
+                    shouldOverwrite = true;
+                }
+            }
+
+            HashSet<string> extractedStatus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<ThemeInfo> themes = GetThemes();
             foreach (ThemeInfo t in themes)
             {
                 if (!string.IsNullOrEmpty(t.ShaderResourceName) && !string.IsNullOrEmpty(t.ShaderFileName))
                 {
                     string dest = Path.Combine(ShadersDir, t.ShaderFileName);
-                    if (overwrite || !File.Exists(dest))
+                    if (shouldOverwrite || !File.Exists(dest))
                     {
                         ExtractEmbeddedResource(t.ShaderResourceName, dest, Encoding.ASCII);
                     }
                 }
                 if (!string.IsNullOrEmpty(t.StatuslineResourceName) && !string.IsNullOrEmpty(t.StatuslineFileName))
                 {
-                    string dest = Path.Combine(ClaudeDir, t.StatuslineFileName);
-                    if (overwrite || !File.Exists(dest))
+                    if (extractedStatus.Add(t.StatuslineFileName))
                     {
-                        ExtractEmbeddedResource(t.StatuslineResourceName, dest, Utf8NoBom);
+                        string dest = Path.Combine(ClaudeDir, t.StatuslineFileName);
+                        if (shouldOverwrite || !File.Exists(dest))
+                        {
+                            ExtractEmbeddedResource(t.StatuslineResourceName, dest, Utf8NoBom);
+                        }
                     }
                 }
+            }
+
+            if (shouldOverwrite)
+            {
+                SaveState(GetActiveThemeId(), AssetsVersion);
             }
         }
 
@@ -354,7 +473,12 @@ namespace TrippyTerminal
             if (applyStatusline && !string.IsNullOrEmpty(theme.StatuslineFileName))
             {
                 string statusPath = Path.Combine(ClaudeDir, theme.StatuslineFileName).Replace('\\', '/');
-                PatchClaudeStatusline(statusPath);
+                string cmd = "node " + statusPath;
+                if (!string.IsNullOrEmpty(theme.StatuslineArgs))
+                {
+                    cmd += " " + theme.StatuslineArgs;
+                }
+                PatchClaudeStatusline(cmd);
                 notes.Add("Statusline");
             }
 
@@ -365,7 +489,7 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
-            SaveActiveThemeId(theme.Id);
+            SaveState(theme.Id, AssetsVersion);
             return "Applied \"" + theme.DisplayName + "\" (" + string.Join(", ", notes.ToArray()) + ").";
         }
 
@@ -395,7 +519,7 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
-            SaveActiveThemeId("default");
+            SaveState("default", AssetsVersion);
             return "Reset to Default (" + string.Join(", ", notes.ToArray()) + ").";
         }
 
@@ -465,7 +589,7 @@ namespace TrippyTerminal
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
 
-        private static void PatchClaudeStatusline(string statusForwardPath)
+        private static void PatchClaudeStatusline(string command)
         {
             Directory.CreateDirectory(ClaudeDir);
             string settingsPath = Path.Combine(ClaudeDir, "settings.json");
@@ -475,7 +599,7 @@ namespace TrippyTerminal
 
             Dictionary<string, object> statusLine = new Dictionary<string, object>();
             statusLine["type"] = "command";
-            statusLine["command"] = "node " + statusForwardPath;
+            statusLine["command"] = command;
             root["statusLine"] = statusLine;
 
             File.WriteAllText(settingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
@@ -503,7 +627,6 @@ namespace TrippyTerminal
 
                 string content = File.Exists(profilePath) ? File.ReadAllText(profilePath, Utf8NoBom) : "";
 
-                // Cleanly strip any managed or legacy theme prompt blocks while preserving user's other lines (e.g. oh-my-posh)
                 content = Regex.Replace(content, @"(?s)\r?\n?# --- TRIPPY-TERMINAL-THEME START ---.*?# --- TRIPPY-TERMINAL-THEME END ---\r?\n?", "\n");
                 content = Regex.Replace(content, @"(?s)\r?\n?# --- WINTER CAMPFIRE TERMINAL PROMPT ---.*?# --- END WINTER CAMPFIRE TERMINAL PROMPT ---\r?\n?", "\n");
                 content = Regex.Replace(content, @"(?s)\r?\n?# --- TRIPPY TERMINAL PROMPT ---.*?\r?\n\}\r?\n?", "\n");
@@ -521,6 +644,93 @@ namespace TrippyTerminal
 
                 File.WriteAllText(profilePath, content, Utf8NoBom);
             }
+        }
+
+        private static string BuildGradientBoxPrompt(string stopsLiteral, int iconCode, int promptGlyphCode, bool useKatakanaPrefix)
+        {
+            string kataPart = useKatakanaPrefix
+                ? @"    $kata = @([char]0xFF71,[char]0xFF72,[char]0xFF73,[char]0xFF75,[char]0xFF76,[char]0xFF77,[char]0xFF7B,[char]0xFF7C,[char]0xFF80,'0','1','7','9',':','+','Z','N','R')
+    $rain = """"
+    for ($m = 0; $m -lt 5; $m++) { $rain += $kata[(Get-Random -Maximum $kata.Count)] }
+    Write-Host ""$e[38;2;$($c2[0]);$($c2[1]);$($c2[2])m$rain $rst"" -NoNewline
+"
+                : "";
+
+            string iconExpr = (iconCode > 0xFFFF)
+                ? "[char]::ConvertFromUtf32(" + iconCode + ")"
+                : "[char]" + iconCode;
+            string promptGlyphExpr = (promptGlyphCode > 0xFFFF)
+                ? "[char]::ConvertFromUtf32(" + promptGlyphCode + ")"
+                : "[char]" + promptGlyphCode;
+
+            return
+@"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+function Get-TrippyStopColor {
+    param([double]$t)
+    $stops = @(" + stopsLiteral + @")
+    $u = $t - [Math]::Floor($t)
+    $scaled = $u * $stops.Count
+    $i = [int][Math]::Floor($scaled) % $stops.Count
+    $j = ($i + 1) % $stops.Count
+    $f = $scaled - [Math]::Floor($scaled)
+    return @(
+        [int]($stops[$i][0] + ($stops[$j][0] - $stops[$i][0]) * $f),
+        [int]($stops[$i][1] + ($stops[$j][1] - $stops[$i][1]) * $f),
+        [int]($stops[$i][2] + ($stops[$j][2] - $stops[$i][2]) * $f)
+    )
+}
+function Write-TrippyBox {
+    param([string]$Icon, [string]$Text, [double]$Phase)
+    $e = [char]27
+    $tint = Get-TrippyStopColor $Phase
+    $bgR = [int]($tint[0] * 0.20); $bgG = [int]($tint[1] * 0.20); $bgB = [int]($tint[2] * 0.20)
+    $bg  = ""$e[48;2;$bgR;$bgG;${bgB}m""
+    $cap = ""$e[38;2;$bgR;$bgG;${bgB}m""
+    $rst = ""$e[0m""
+    $lCap = [char]0xE0B6; $rCap = [char]0xE0B4
+    Write-Host ""$cap$lCap$bg$e[38;2;$($tint[0]);$($tint[1]);$($tint[2])m$Icon "" -NoNewline
+    for ($k = 0; $k -lt $Text.Length; $k++) {
+        $c = Get-TrippyStopColor ($Phase + 0.05 + $k * 0.03)
+        Write-Host ""$bg$e[38;2;$($c[0]);$($c[1]);$($c[2])m$($Text[$k])"" -NoNewline
+    }
+    Write-Host ""$rst$cap$rCap$rst"" -NoNewline
+}
+function prompt {
+    $e     = [char]27; $rst = ""$e[0m""
+    $phase = ((Get-Date).TimeOfDay.TotalSeconds / 7.0) % 1.0
+    $icon  = " + iconExpr + @"
+    $pg    = " + promptGlyphExpr + @"
+    $clock = [char]::ConvertFromUtf32(0x1F552)
+    $p = $PWD.Path.Replace($env:USERPROFILE, ""~"")
+    $now = Get-Date -Format ""hh:mm:ss tt""
+    $branch = """"
+    $cur = $PWD.Path
+    for ($d = 0; $d -lt 5; $d++) {
+        $headFile = Join-Path $cur "".git\HEAD""
+        if (Test-Path $headFile) {
+            $head = (Get-Content $headFile -TotalCount 1).Trim()
+            if ($head.StartsWith(""ref: refs/heads/"")) { $branch = $head.Substring(16) } else { $branch = $head.Substring(0, [Math]::Min(7, $head.Length)) }
+            break
+        }
+        $parent = Split-Path $cur -Parent
+        if (-not $parent -or $parent -eq $cur) { break }
+        $cur = $parent
+    }
+    $c1 = Get-TrippyStopColor $phase
+    $c2 = Get-TrippyStopColor ($phase + 0.45)
+    $topL = [char]0x256D; $botL = [char]0x2570; $horz = [char]0x2500; $chev = [char]0x276F
+    Write-Host ""$e[38;2;$($c1[0]);$($c1[1]);$($c1[2])m$topL$horz$rst"" -NoNewline
+" + kataPart + @"    Write-TrippyBox -Icon $icon -Text $p -Phase $phase
+    if ($branch) {
+        Write-Host ""$e[38;2;$($c2[0]);$($c2[1]);$($c2[2])m$horz$rst"" -NoNewline
+        Write-TrippyBox -Icon ""*"" -Text $branch -Phase ($phase + 0.33)
+    }
+    Write-Host ""$e[38;2;$($c1[0]);$($c1[1]);$($c1[2])m$horz$rst"" -NoNewline
+    Write-TrippyBox -Icon $clock -Text $now -Phase ($phase + 0.66)
+    Write-Host """"
+    Write-Host ""$e[38;2;$($c2[0]);$($c2[1]);$($c2[2])m$botL$horz$pg $chev $rst"" -NoNewline
+    return "" ""
+}";
         }
 
         public static string GetPromptBlockForStyle(string style)
@@ -544,97 +754,79 @@ function prompt {
 
             if (style == "winter")
             {
-                return
-@"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-function Get-WinterRainbowColor {
-    param([double]$t)
-    $stops = @(
-        @(255,  45,  72),
-        @(255,  98,  66),
-        @(255, 212,  96),
-        @( 52, 240, 128),
-        @(  0, 198, 118),
-        @(255,  68, 108)
-    )
-    $u = $t - [Math]::Floor($t)
-    $scaled = $u * $stops.Count
-    $i = [int][Math]::Floor($scaled) % $stops.Count
-    $j = ($i + 1) % $stops.Count
-    $f = $scaled - [Math]::Floor($scaled)
-    return @(
-        [int]($stops[$i][0] + ($stops[$j][0] - $stops[$i][0]) * $f),
-        [int]($stops[$i][1] + ($stops[$j][1] - $stops[$i][1]) * $f),
-        [int]($stops[$i][2] + ($stops[$j][2] - $stops[$i][2]) * $f)
-    )
-}
-function Write-WinterBox {
-    param([string]$Icon, [string]$Text, [double]$Phase)
-    $e = [char]27
-    $tint = Get-WinterRainbowColor $Phase
-    $bgR = [int]($tint[0] * 0.22); $bgG = [int]($tint[1] * 0.22); $bgB = [int]($tint[2] * 0.22)
-    $bg  = ""$e[48;2;$bgR;$bgG;${bgB}m""
-    $cap = ""$e[38;2;$bgR;$bgG;${bgB}m""
-    $rst = ""$e[0m""
-    $lCap = [char]0xE0B6; $rCap = [char]0xE0B4
-    Write-Host ""$cap$lCap$bg$e[38;2;$($tint[0]);$($tint[1]);$($tint[2])m$Icon "" -NoNewline
-    for ($k = 0; $k -lt $Text.Length; $k++) {
-        $c = Get-WinterRainbowColor ($Phase + 0.06 + $k * 0.03)
-        Write-Host ""$bg$e[38;2;$($c[0]);$($c[1]);$($c[2])m$($Text[$k])"" -NoNewline
-    }
-    Write-Host ""$rst$cap$rCap$rst"" -NoNewline
-}
-function prompt {
-    $e     = [char]27; $rst = ""$e[0m""
-    $phase = ((Get-Date).TimeOfDay.TotalSeconds / 8.0) % 1.0
-    $snow  = [char]0x2744
-    $fire  = [char]::ConvertFromUtf32(0x1F525)
-    $clock = [char]::ConvertFromUtf32(0x1F552)
-    $tree  = [char]::ConvertFromUtf32(0x1F332)
-    $p = $PWD.Path.Replace($env:USERPROFILE, ""~"")
-    $now = Get-Date -Format ""hh:mm:ss tt""
-    $branch = """"
-    $cur = $PWD.Path
-    for ($d = 0; $d -lt 5; $d++) {
-        $headFile = Join-Path $cur "".git\HEAD""
-        if (Test-Path $headFile) {
-            $head = (Get-Content $headFile -TotalCount 1).Trim()
-            if ($head.StartsWith(""ref: refs/heads/"")) { $branch = $head.Substring(16) } else { $branch = $head.Substring(0, [Math]::Min(7, $head.Length)) }
-            break
-        }
-        $parent = Split-Path $cur -Parent
-        if (-not $parent -or $parent -eq $cur) { break }
-        $cur = $parent
-    }
-    $c1 = Get-WinterRainbowColor $phase
-    $c2 = Get-WinterRainbowColor ($phase + 0.45)
-    $topL = [char]0x256D; $botL = [char]0x2570; $horz = [char]0x2500; $chev = [char]0x276F
-    Write-Host ""$e[38;2;$($c1[0]);$($c1[1]);$($c1[2])m$topL$horz$rst"" -NoNewline
-    Write-WinterBox -Icon $snow -Text $p -Phase $phase
-    if ($branch) {
-        Write-Host ""$e[38;2;$($c2[0]);$($c2[1]);$($c2[2])m$horz$rst"" -NoNewline
-        Write-WinterBox -Icon $tree -Text $branch -Phase ($phase + 0.33)
-    }
-    Write-Host ""$e[38;2;$($c1[0]);$($c1[1]);$($c1[2])m$horz$rst"" -NoNewline
-    Write-WinterBox -Icon $clock -Text $now -Phase ($phase + 0.66)
-    Write-Host """"
-    Write-Host ""$e[38;2;$($c2[0]);$($c2[1]);$($c2[2])m$botL$horz$fire $chev $rst"" -NoNewline
-    return "" ""
-}";
+                return BuildGradientBoxPrompt(
+                    "@(255,45,72),@(255,98,66),@(255,212,96),@(52,240,128),@(0,198,118),@(255,68,108)",
+                    0x2744, 0x1F525, false);
             }
 
             if (style == "pixel-snow")
             {
-                return
-@"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-function prompt {
-    $e    = [char]27; $rst = ""$e[0m""
-    $snow = [char]0x2744; $chev = [char]0x276F
-    $p    = $PWD.Path.Replace($env:USERPROFILE, ""~"")
-    $now  = Get-Date -Format ""HH:mm""
-    Write-Host ""$e[38;2;130;190;255m$snow $e[38;2;210;235;255m$p $e[38;2;95;125;185m[$now]$rst""
-    Write-Host ""$e[38;2;100;175;255m$chev $rst"" -NoNewline
-    return "" ""
-}";
+                return BuildGradientBoxPrompt(
+                    "@(120,185,255),@(210,236,255),@(85,140,245),@(165,215,255)",
+                    0x2744, 0x2744, false);
+            }
+
+            if (style == "matrix-aurora")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(20,255,110),@(0,235,195),@(125,105,255),@(0,220,95),@(160,255,205)",
+                    0xFF71, 0xFF76, true);
+            }
+
+            if (style == "midnight-fireworks")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,70,120),@(255,210,65),@(65,230,255),@(190,95,255),@(255,120,50)",
+                    0x1F386, 0x2728, false);
+            }
+
+            if (style == "liquid-gold")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,215,70),@(255,175,30),@(255,245,175),@(218,152,24)",
+                    0x1F451, 0x2726, false);
+            }
+
+            if (style == "rgb-hyperdrive")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,45,75),@(255,175,25),@(60,245,110),@(35,210,255),@(175,75,255),@(255,65,195)",
+                    0x1F308, 0x26A1, false);
+            }
+
+            if (style == "sakura-pink")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,80,165),@(255,150,205),@(255,210,232),@(235,60,150)",
+                    0x1F338, 0x273F, false);
+            }
+
+            if (style == "purple-ocean")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(180,95,255),@(125,80,255),@(225,145,255),@(140,55,225)",
+                    0x1F30A, 0x1F319, false);
+            }
+
+            if (style == "cyber-synthwave")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,42,165),@(255,165,40),@(30,235,255),@(185,60,255)",
+                    0x1F306, 0x26A1, false);
+            }
+
+            if (style == "volcanic-lava")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,55,20),@(255,135,20),@(255,225,85),@(215,30,15)",
+                    0x1F30B, 0x1F525, false);
+            }
+
+            if (style == "cosmic-blackhole")
+            {
+                return BuildGradientBoxPrompt(
+                    "@(255,175,70),@(255,105,35),@(135,175,255),@(185,110,255)",
+                    0x1F30C, 0x2726, false);
             }
 
             return null;

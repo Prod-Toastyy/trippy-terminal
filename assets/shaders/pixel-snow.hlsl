@@ -1,5 +1,5 @@
-// Pixel snow: chunky square flakes in three depths falling behind the text,
-// over a deep blue night tint. Keeps the RGB split, bloom and scanlines.
+// Pixel Snow v2: Detailed 8-bit pixel crystal snowflake sprites (5x5 ornate crystals,
+// 3x3 crosses/diamonds, and twinkling ice dust) over a starry night sky with CRT bloom.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -16,60 +16,120 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
-// One layer of falling flakes. Returns brightness 0..1 at pixel p.
-// cell: grid cell size in px, flake: flake size in px, speed: px/sec,
-// density: fraction of cells holding a flake, seed: offsets the layer.
-float snowLayer(float2 p, float cell, float flake, float speed, float density, float seed) {
+// Detailed pixel-art snowflake sprite evaluator on integer grid (-half..+half)
+float pixelFlakeMask(float2 relPx, float pxSize, float style) {
+    float2 g = floor(relPx / pxSize);
+    float ax = abs(g.x);
+    float ay = abs(g.y);
+
+    if (style < 0.33) {
+        // 5x5 ornate 8-bit crystal (* + inner ring)
+        if (ax > 2.0 || ay > 2.0) return 0.0;
+        if (ax == 0.0 && ay == 0.0) return 1.0;
+        if ((ax == 0.0 || ay == 0.0) && (ax + ay <= 2.0)) return 0.92;
+        if (ax == 1.0 && ay == 1.0) return 0.85;
+        if (ax == 2.0 && ay == 2.0) return 0.72;
+        return 0.0;
+    } else if (style < 0.66) {
+        // 5x5 hollow pixel diamond crystal
+        if (ax > 2.0 || ay > 2.0) return 0.0;
+        float manh = ax + ay;
+        if (manh == 2.0 || manh == 0.0) return 1.0;
+        if (ax == 2.0 && ay == 2.0) return 0.55;
+        return 0.0;
+    } else {
+        // 3x3 crisp pixel plus / star
+        if (ax > 1.0 || ay > 1.0) return 0.0;
+        if (ax == 0.0 || ay == 0.0) return 1.0;
+        return 0.0;
+    }
+}
+
+float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float density, float seed, float bigFlake) {
     float2 q = p;
     q.y -= Time * speed;
     float row = floor(q.y / cell);
-    // Each row sways sideways on its own phase.
-    q.x += sin(Time * 0.7 + row * 1.37 + seed) * cell * 0.35 + seed * 97.0;
+    q.x += sin(Time * 0.75 + row * 1.37 + seed) * cell * 0.35 + seed * 97.0;
+
     float2 id = floor(q / cell);
     float2 f = q - id * cell;
     id += seed;
-    if (hash21(id) > density) return 0.0;
-    float2 off = float2(hash21(id + 1.7), hash21(id + 8.3)) * (cell - flake);
-    float2 d = f - off;
-    if (d.x < 0.0 || d.y < 0.0 || d.x >= flake || d.y >= flake) return 0.0;
-    // Gentle twinkle per flake.
-    return 0.65 + 0.35 * sin(Time * 2.0 + hash21(id + 3.1) * 6.283);
+    float rnd = hash21(id);
+    if (rnd > density) return 0.0;
+
+    float margin = pxSize * 3.0;
+    float2 center = margin + float2(hash21(id + 1.7), hash21(id + 8.3)) * max(cell - margin * 2.0, 1.0);
+    float2 rel = f - center;
+
+    float mask = 0.0;
+    if (bigFlake > 0.5) {
+        mask = pixelFlakeMask(rel, pxSize, frac(rnd * 17.3));
+    } else {
+        // Crisp 1-2px twinkling crystal dot
+        float2 g = floor(rel / pxSize);
+        if (abs(g.x) <= 0.0 && abs(g.y) <= 0.0) mask = 1.0;
+    }
+
+    float twinkle = 0.62 + 0.38 * sin(Time * 2.6 + hash21(id + 3.1) * 6.283);
+    return mask * twinkle;
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
 
     // Chromatic aberration (RGB split)
-    float shift = (1.2 + 0.5 * sin(Time * 2.0)) / Resolution.x;
+    float shift = (1.1 + 0.45 * sin(Time * 2.0)) / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float g = shaderTexture.Sample(samplerState, uv).g;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     float a = shaderTexture.Sample(samplerState, uv).a;
     float3 color = float3(r, g, b);
 
-    // Only paint behind dark (background) pixels so text stays readable.
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.5);
 
-    // Night sky tint: near-black navy at the top, deeper blue at the bottom.
-    float3 skyTop = float3(0.00, 0.00, 0.03);
-    float3 skyBot = float3(0.02, 0.04, 0.16);
-    color += lerp(skyTop, skyBot, uv.y) * bgMask * 0.8;
+    // Deep starry winter night gradient
+    float3 skyTop = float3(0.005, 0.010, 0.045);
+    float3 skyBot = float3(0.025, 0.055, 0.180);
+    float3 scene  = lerp(skyTop, skyBot, uv.y);
 
-    // Snap to 2px blocks for a retro pixel look.
+    // Snap to 2px retro blocks
     float px = max(1.0, Scale) * 2.0;
     float2 p = floor(pos.xy / px) * px;
 
-    float far  = snowLayer(p, 26.0, 2.0,  22.0, 0.30, 11.0);
-    float mid  = snowLayer(p, 48.0, 4.0,  40.0, 0.22, 37.0);
-    float near = snowLayer(p, 90.0, 6.0,  70.0, 0.16, 73.0);
-    float3 snow = far * float3(0.45, 0.52, 0.85) * 0.6
-                + mid * float3(0.75, 0.80, 1.00) * 0.8
-                + near * float3(1.00, 1.00, 1.00);
-    color += snow * bgMask;
+    // Distant twinkling pixel stars in upper sky
+    float2 starCell = floor(p / 32.0);
+    float starRnd = hash21(starCell + 55.2);
+    if (starRnd > 0.90 && uv.y < 0.62) {
+        float2 sp = p - starCell * 32.0 - float2(hash21(starCell + 1.1), hash21(starCell + 2.2)) * 28.0;
+        if (abs(sp.x) < px && abs(sp.y) < px) {
+            float tw = 0.4 + 0.6 * sin(Time * 3.0 + starRnd * 30.0);
+            scene += float3(0.65, 0.80, 1.0) * tw * 0.55;
+        }
+    }
+
+    // Subtle pixel-art snowy hills at bottom
+    float hillX = floor(uv.x * 80.0) / 80.0;
+    float hillH = 0.05 + 0.022 * sin(hillX * 9.0) + 0.012 * cos(hillX * 19.0);
+    if (uv.y > 1.0 - hillH) {
+        scene = lerp(scene, float3(0.14, 0.22, 0.38), 0.70);
+    }
+
+    // 4-depth detailed pixel snowflakes
+    float dust = snowSpriteLayer(p,  24.0, px,       16.0, 0.34,  5.0, 0.0);
+    float far  = snowSpriteLayer(p,  44.0, px,       28.0, 0.30, 11.0, 1.0);
+    float mid  = snowSpriteLayer(p,  72.0, px * 1.5, 46.0, 0.26, 37.0, 1.0);
+    float near = snowSpriteLayer(p, 118.0, px * 2.0, 74.0, 0.22, 73.0, 1.0);
+
+    float3 snow = dust * float3(0.45, 0.58, 0.90) * 0.55
+                + far  * float3(0.62, 0.74, 1.00) * 0.70
+                + mid  * float3(0.84, 0.92, 1.00) * 0.88
+                + near * float3(1.00, 1.00, 1.00) * 0.98;
+
+    color += (scene + snow) * bgMask;
 
     // Soft phosphor bloom
-    float2 bpx = 1.5 / Resolution;
+    float2 bpx = 1.5 / max(Resolution, float2(1.0, 1.0));
     float3 blur = (
         shaderTexture.Sample(samplerState, uv + float2(bpx.x, 0.0)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(bpx.x, 0.0)).rgb +
@@ -82,5 +142,5 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float scanline = 0.94 + 0.06 * sin(uv.y * Resolution.y * 1.5);
     color *= scanline;
 
-    return float4(color, a);
+    return float4(saturate(color), a);
 }
