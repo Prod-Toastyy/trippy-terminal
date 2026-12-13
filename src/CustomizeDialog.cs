@@ -38,7 +38,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
-            this.ClientSize = UiTheme.Sz(640, 650);
+            this.ClientSize = UiTheme.Sz(640, 692);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -64,21 +64,22 @@ namespace TrippyTerminal
             this.Controls.Add(hdr);
 
             // === CARD 1: TEXT READABILITY & VISUALS ===
-            Panel cardVis = UiTheme.CreateCard(20, 72, 600, 412);
+            Panel cardVis = UiTheme.CreateCard(20, 72, 600, 452);
             this.Controls.Add(cardVis);
 
             cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. readability_&_visuals", 16, 12, 560));
 
             Label lblMode = new Label();
             lblMode.Text = "text_readability_mode:";
+            lblMode.UseMnemonic = false;
             lblMode.Location = UiTheme.Pt(16, 38);
-            lblMode.Size = UiTheme.Sz(320, 18);
+            lblMode.Size = UiTheme.Sz(320, 20);
             lblMode.ForeColor = UiTheme.TextMuted;
             lblMode.Font = UiTheme.Mono(8.2f);
             cardVis.Controls.Add(lblMode);
 
             cmbReadability = new ComboBox();
-            cmbReadability.Location = UiTheme.Pt(16, 60);
+            cmbReadability.Location = UiTheme.Pt(16, 62);
             cmbReadability.Size = UiTheme.Sz(568, 30);
             cmbReadability.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbReadability.BackColor = UiTheme.Bg;
@@ -88,27 +89,27 @@ namespace TrippyTerminal
             foreach (string lbl in ModeLabels) cmbReadability.Items.Add(lbl);
             cardVis.Controls.Add(cmbReadability);
 
-            AddSliderRow(cardVis, "shader_brightness  (lower = calmer behind code)", 100, 20, 100, out trkIntensity, out lblIntensityVal, "%");
-            AddSliderRow(cardVis, "phosphor_bloom     (0% = sharpest text)", 154, 0, 100, out trkBloom, out lblBloomVal, "%");
+            AddSliderRow(cardVis, "shader_brightness  (lower = calmer behind code)", 104, 20, 100, out trkIntensity, out lblIntensityVal, "%");
+            AddSliderRow(cardVis, "phosphor_bloom     (0% = sharpest text)", 164, 0, 100, out trkBloom, out lblBloomVal, "%");
 
-            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (Windows Terminal frosted desktop glass)", 16, 210, 568, 24, false, UiTheme.Surface, UiTheme.LofiSky);
+            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (Windows Terminal frosted desktop glass)", 16, 228, 568, 24, false, UiTheme.Surface, UiTheme.LofiSky);
             chkAcrylic.CheckedChanged += delegate
             {
                 if (chkAcrylic.Checked && trkOpacity.Value == 100) trkOpacity.Value = 85;
             };
             cardVis.Controls.Add(chkAcrylic);
 
-            AddSliderRow(cardVis, "window_opacity     (pairs with acrylic blur)", 240, 40, 100, out trkOpacity, out lblOpacityVal, "%");
-            AddSliderRow(cardVis, "terminal_font_size", 294, 9, 18, out trkFontSize, out lblFontVal, " pt");
+            AddSliderRow(cardVis, "window_opacity     (pairs with acrylic blur)", 260, 40, 100, out trkOpacity, out lblOpacityVal, "%");
+            AddSliderRow(cardVis, "terminal_font_size", 320, 9, 18, out trkFontSize, out lblFontVal, " pt");
 
-            chkSlimEdges = UiTheme.CreateCheck("slim_borderless_edges (0px padding, hide scrollbar & tabs)", 16, 350, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
+            chkSlimEdges = UiTheme.CreateCheck("slim_borderless_edges (0px padding, hide scrollbar & tabs)", 16, 386, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkSlimEdges);
 
-            chkHideBanner = UiTheme.CreateCheck("hide_ps_copyright_banner (adds -NoLogo to PowerShell)", 16, 378, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
+            chkHideBanner = UiTheme.CreateCheck("hide_ps_copyright_banner (adds -NoLogo to PowerShell)", 16, 416, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkHideBanner);
 
             // === CARD 2: APP PREFERENCES ===
-            Panel cardPref = UiTheme.CreateCard(20, 496, 600, 78);
+            Panel cardPref = UiTheme.CreateCard(20, 536, 600, 78);
             this.Controls.Add(cardPref);
 
             cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. app_preferences", 16, 10, 300));
@@ -123,7 +124,8 @@ namespace TrippyTerminal
 
             // Feedback line
             lblFeedback = new Label();
-            lblFeedback.Location = UiTheme.Pt(20, 582);
+            lblFeedback.UseMnemonic = false;
+            lblFeedback.Location = UiTheme.Pt(20, 622);
             lblFeedback.Size = UiTheme.Sz(600, 20);
             lblFeedback.ForeColor = UiTheme.TextMuted;
             lblFeedback.Font = UiTheme.Mono(8.0f);
@@ -131,7 +133,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Buttons
-            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 606, 152, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 648, 152, 32, UiTheme.Surface, UiTheme.TextMuted, true);
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
@@ -143,7 +145,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 312, 606, 146, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 312, 648, 146, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
             btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
@@ -152,7 +154,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 468, 606, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 468, 648, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
@@ -167,22 +169,25 @@ namespace TrippyTerminal
         {
             Label lbl = new Label();
             lbl.Text = title;
+            lbl.UseMnemonic = false;
             lbl.Location = UiTheme.Pt(16, y);
-            lbl.Size = UiTheme.Sz(480, 18);
+            lbl.Size = UiTheme.Sz(480, 20);
             lbl.ForeColor = UiTheme.TextMuted;
             lbl.Font = UiTheme.Mono(8.0f);
             parent.Controls.Add(lbl);
 
             Label vl = new Label();
+            vl.UseMnemonic = false;
             vl.Location = UiTheme.Pt(504, y);
-            vl.Size = UiTheme.Sz(80, 18);
+            vl.Size = UiTheme.Sz(80, 20);
             vl.TextAlign = ContentAlignment.MiddleRight;
             vl.ForeColor = UiTheme.LofiPeach;
             vl.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             parent.Controls.Add(vl);
 
             TrackBar tb = new TrackBar();
-            tb.Location = UiTheme.Pt(12, y + 18);
+            tb.AutoSize = false;
+            tb.Location = UiTheme.Pt(12, y + 22);
             tb.Size = UiTheme.Sz(574, 28);
             tb.Minimum = min;
             tb.Maximum = max;
@@ -193,6 +198,8 @@ namespace TrippyTerminal
                 vl.Text = tb.Value.ToString() + suffix;
             };
             parent.Controls.Add(tb);
+            lbl.BringToFront();
+            vl.BringToFront();
 
             bar = tb;
             valLabel = vl;

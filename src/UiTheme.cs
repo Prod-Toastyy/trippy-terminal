@@ -188,6 +188,7 @@ namespace TrippyTerminal
         {
             Button b = new Button();
             b.Text = text;
+            b.UseMnemonic = false;
             b.Location = Pt(x, y);
             b.Size = Sz(w, h);
             b.FlatStyle = FlatStyle.Flat;
@@ -205,6 +206,7 @@ namespace TrippyTerminal
         {
             CheckBox cb = new CheckBox();
             cb.Text = text;
+            cb.UseMnemonic = false;
             cb.Location = Pt(x, y);
             cb.Size = Sz(w, h);
             cb.Checked = isChecked;
@@ -220,6 +222,7 @@ namespace TrippyTerminal
         {
             Label lbl = new Label();
             lbl.Text = text;
+            lbl.UseMnemonic = false;
             lbl.Location = Pt(x, y);
             lbl.Size = Sz(w, 20);
             lbl.ForeColor = LofiLilac;
@@ -252,15 +255,9 @@ namespace TrippyTerminal
                 Rectangle r = new Rectangle(0, 0, hdr.Width, hdr.Height);
                 using (LinearGradientBrush bg = new LinearGradientBrush(r, Color.FromArgb(30, 24, 48), Color.FromArgb(20, 22, 36), 15f))
                     g.FillRectangle(bg, r);
-                // Soft lofi gradient top accent line (2px)
+                // Soft lofi gradient top accent line (3px)
                 using (LinearGradientBrush line = new LinearGradientBrush(new Rectangle(0, 0, hdr.Width, S(3)), LofiLilac, LofiMint, 0f))
                     g.FillRectangle(line, 0, 0, hdr.Width, S(3));
-                // Little lofi terminal window dots on the right
-                int dotY = S(18);
-                int dotSz = S(8);
-                using (SolidBrush b1 = new SolidBrush(LofiRose)) g.FillEllipse(b1, hdr.Width - S(58), dotY, dotSz, dotSz);
-                using (SolidBrush b2 = new SolidBrush(LofiPeach)) g.FillEllipse(b2, hdr.Width - S(42), dotY, dotSz, dotSz);
-                using (SolidBrush b3 = new SolidBrush(LofiMint)) g.FillEllipse(b3, hdr.Width - S(26), dotY, dotSz, dotSz);
 
                 using (Font ft = Mono(10.5f, FontStyle.Bold))
                 using (SolidBrush bt = new SolidBrush(TextPrimary))

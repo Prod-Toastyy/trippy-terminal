@@ -216,6 +216,7 @@ namespace TrippyTerminal
 
             // Terminal Log Feedback
             lblStatus = new Label();
+            lblStatus.UseMnemonic = false;
             lblStatus.Location = UiTheme.Pt(20, 462);
             lblStatus.Size = UiTheme.Sz(520, 24);
             lblStatus.ForeColor = UiTheme.TextMuted;
