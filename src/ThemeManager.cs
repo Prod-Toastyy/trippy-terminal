@@ -53,7 +53,7 @@ namespace TrippyTerminal
         public int AnimationSpeed;         // 10..200 (100 = 1.0x)
         public string WavyTextMode;        // "auto" (default), "on", "off"
         public bool UseAcrylic;
-        public int WindowOpacity;          // 40..100
+        public int WindowOpacity;          // 20..100
         public int FontSize;               // 9..18
         public bool HidePowerShellBanner;  // removes Windows PowerShell 5.1 copyright banner (-NoLogo)
         public bool SlimEdgesNoScrollbar;  // 0px padding + hidden scrollbar (no black bars!)
@@ -165,8 +165,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.18.0";
-        public const string AssetsVersion = "2.18.0";
+        public const string AppVersion = "2.18.1";
+        public const string AssetsVersion = "2.18.1";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
         public const string CommunityManifestUrl = "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/manifest.json";
@@ -728,7 +728,7 @@ namespace TrippyTerminal
             prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
             prefs.CrtStrength = ClampInt(GetInt(state, "crtStrength", 45), 0, 100);
             prefs.AnimationSpeed = ClampInt(GetInt(state, "animationSpeed", 100), 10, 200);
-            prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 40, 100);
+            prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 20, 100);
             prefs.FontSize = ClampInt(GetInt(state, "fontSize", 11), 9, 18);
 
             object modeObj;
@@ -766,7 +766,7 @@ namespace TrippyTerminal
             state["animationSpeed"] = ClampInt(prefs.AnimationSpeed, 10, 200);
             state["wavyTextMode"] = prefs.WavyTextMode ?? "auto";
             state["useAcrylic"] = prefs.UseAcrylic;
-            state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+            state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 20, 100);
             state["fontSize"] = ClampInt(prefs.FontSize, 9, 18);
             state["hidePowerShellBanner"] = prefs.HidePowerShellBanner;
             state["slimEdgesNoScrollbar"] = prefs.SlimEdgesNoScrollbar;
@@ -1673,6 +1673,15 @@ namespace TrippyTerminal
             }
         }
 
+        public static void SetWindowOpacityLive(int opacity, bool? useAcrylic)
+        {
+            UserPreferences prefs = GetPreferences();
+            prefs.WindowOpacity = ClampInt(opacity, 20, 100);
+            if (useAcrylic.HasValue) prefs.UseAcrylic = useAcrylic.Value;
+            SavePreferences(prefs);
+            PatchWindowsTerminalVisualPrefs(prefs);
+        }
+
         public static void PatchWindowsTerminalVisualPrefs(UserPreferences prefs)
         {
             string wtPath = FindWindowsTerminalSettingsPath();
@@ -1684,7 +1693,7 @@ namespace TrippyTerminal
                 Dictionary<string, object> defaults = EnsureDict(profiles, "defaults");
 
                 defaults["useAcrylic"] = prefs.UseAcrylic;
-                defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+                defaults["opacity"] = ClampInt(prefs.WindowOpacity, 20, 100);
                 defaults["scrollbarState"] = prefs.SlimEdgesNoScrollbar ? "hidden" : "visible";
                 defaults["padding"] = prefs.SlimEdgesNoScrollbar ? "0" : "4";
                 root["alwaysShowTabs"] = !prefs.SlimEdgesNoScrollbar;
@@ -1899,6 +1908,13 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
+            if (resetWt)
+            {
+                UserPreferences resetPrefs = GetPreferences();
+                resetPrefs.WindowOpacity = 100;
+                resetPrefs.UseAcrylic = false;
+                SavePreferences(resetPrefs);
+            }
             SaveState("default", AssetsVersion, null);
             return "Reset to Default (" + string.Join(", ", notes.ToArray()) + ").";
         }
@@ -1950,7 +1966,7 @@ namespace TrippyTerminal
             font["face"] = "JetBrainsMono Nerd Font";
             font["size"] = ClampInt(prefs.FontSize, 9, 18);
             defaults["useAcrylic"] = prefs.UseAcrylic;
-            defaults["opacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
+            defaults["opacity"] = ClampInt(prefs.WindowOpacity, 20, 100);
 
             SyncProfileListOverrides(profiles, prefs, false);
 

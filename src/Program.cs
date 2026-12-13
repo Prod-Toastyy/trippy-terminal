@@ -92,8 +92,10 @@ namespace TrippyTerminal
 
                 if (cmd == "--status" || cmd == "status")
                 {
+                    UserPreferences stPrefs = ThemeManager.GetPreferences();
                     Console.WriteLine("Version: v" + ThemeManager.AppVersion);
                     Console.WriteLine("Active theme: " + ThemeManager.GetActiveThemeId());
+                    Console.WriteLine("Window opacity: " + stPrefs.WindowOpacity + "% (acrylic: " + (stPrefs.UseAcrylic ? "ON" : "OFF") + ")");
                     Console.WriteLine("Stylized status bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
                     Console.WriteLine("Text visibility shadow: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
                     Console.WriteLine("JetBrainsMono Nerd Font: " + (ThemeManager.IsNerdFontInstalled() ? "Installed" : "Not installed"));
@@ -171,6 +173,44 @@ namespace TrippyTerminal
                     prefs.AnimationSpeed = Math.Max(10, Math.Min(200, val));
                     ThemeManager.ApplyPreferencesLive(prefs);
                     Console.WriteLine("Animation speed set to " + prefs.AnimationSpeed + "% (Windows Terminal updates live).");
+                    return 0;
+                }
+
+                if (cmd == "--opacity" || cmd == "opacity" || cmd == "--transparency" || cmd == "transparency")
+                {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Window opacity: " + prefs.WindowOpacity + "% (acrylic: " + (prefs.UseAcrylic ? "ON" : "OFF") + ")");
+                        Console.WriteLine("Usage: trippy opacity <20-100>");
+                        return 0;
+                    }
+                    int val;
+                    if (!int.TryParse(args[1].Trim().TrimEnd('%'), out val))
+                    {
+                        Console.WriteLine("Usage: trippy opacity <20-100>");
+                        return 1;
+                    }
+                    int clamped = Math.Max(20, Math.Min(100, val));
+                    ThemeManager.SetWindowOpacityLive(clamped, null);
+                    Console.WriteLine("Window opacity set to " + clamped + "% (Windows Terminal updates live).");
+                    return 0;
+                }
+
+                if (cmd == "--acrylic" || cmd == "acrylic")
+                {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Acrylic blur: " + (prefs.UseAcrylic ? "ON" : "OFF") + " (opacity: " + prefs.WindowOpacity + "%)");
+                        Console.WriteLine("Usage: trippy acrylic on | off");
+                        return 0;
+                    }
+                    string mode = args[1].Trim().ToLowerInvariant();
+                    bool on = (mode == "on" || mode == "true" || mode == "1" || mode == "enable");
+                    int nextOp = on ? (prefs.WindowOpacity == 100 ? 85 : prefs.WindowOpacity) : 100;
+                    ThemeManager.SetWindowOpacityLive(nextOp, on);
+                    Console.WriteLine("Acrylic blur turned " + (on ? "ON" : "OFF") + " (window opacity: " + nextOp + "%).");
                     return 0;
                 }
 
@@ -258,7 +298,9 @@ namespace TrippyTerminal
             Console.WriteLine("  trippy-terminal --list           List installed themes");
             Console.WriteLine("  trippy-terminal --apply <name>   Apply a theme (matrix, winter, fireworks, ...)");
             Console.WriteLine("  trippy-terminal --bar on|off     Toggle stylized status bar on/off");
-            Console.WriteLine("  trippy-terminal --boxes on|off   Toggle frosted text boxes behind text & chat");
+            Console.WriteLine("  trippy-terminal --opacity <20-100> Set Windows Terminal opacity/transparency live");
+            Console.WriteLine("  trippy-terminal --acrylic on|off Toggle Windows Terminal frosted glass acrylic blur");
+            Console.WriteLine("  trippy-terminal --boxes on|off   Toggle text visibility shadow");
             Console.WriteLine("  trippy-terminal --update         Check & install latest release from GitHub");
             Console.WriteLine("  trippy-terminal --version        Show current version");
             Console.WriteLine("  trippy-terminal --default        Reset terminal, prompt, and statusline to default");

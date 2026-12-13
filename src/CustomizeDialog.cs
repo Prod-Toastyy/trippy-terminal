@@ -33,6 +33,7 @@ namespace TrippyTerminal
         private CheckBox chkAutoUpdate;
         private Button btnCheckNow;
         private Label lblFeedback;
+        private bool isLoading;
 
         private static readonly string[] WavyIds = new string[] { "auto", "on", "off" };
         private static readonly string[] WavyLabels = new string[]
@@ -106,9 +107,17 @@ namespace TrippyTerminal
             AddSliderCell(cardVis, "shader_brightness", 16, 96, 296, 20, 100, out trkIntensity, out lblIntensityVal, "%");
             AddSliderCell(cardVis, "crt_effect (scanlines + rgb)", 328, 96, 296, 0, 100, out trkCrt, out lblCrtVal, "%");
 
-            // Row 3: Phosphor Bloom + Window Opacity
+            // Row 3: Phosphor Bloom + Window Opacity (Transparency)
             AddSliderCell(cardVis, "phosphor_bloom", 16, 154, 296, 0, 100, out trkBloom, out lblBloomVal, "%");
-            AddSliderCell(cardVis, "window_opacity", 328, 154, 296, 40, 100, out trkOpacity, out lblOpacityVal, "%");
+            AddSliderCell(cardVis, "window_opacity (transparency)", 328, 154, 296, 20, 100, out trkOpacity, out lblOpacityVal, "%");
+            trkOpacity.MouseUp += delegate
+            {
+                if (!isLoading)
+                {
+                    ThemeManager.SetWindowOpacityLive(trkOpacity.Value, chkAcrylic.Checked);
+                    ShowFeedback("[ok] window opacity set to " + trkOpacity.Value + "% live in Windows Terminal!", false);
+                }
+            };
 
             // Row 4: Font Size + Animation Speed Slider
             AddSliderCell(cardVis, "terminal_font_size", 16, 212, 296, 9, 18, out trkFontSize, out lblFontVal, " pt");
@@ -118,7 +127,11 @@ namespace TrippyTerminal
             chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (Windows Terminal frosted glass)", 16, 272, 608, 22, false, UiTheme.Surface, UiTheme.LofiSky);
             chkAcrylic.CheckedChanged += delegate
             {
+                if (isLoading) return;
                 if (chkAcrylic.Checked && trkOpacity.Value == 100) trkOpacity.Value = 85;
+                else if (!chkAcrylic.Checked && trkOpacity.Value < 100) trkOpacity.Value = 100;
+                ThemeManager.SetWindowOpacityLive(trkOpacity.Value, chkAcrylic.Checked);
+                ShowFeedback("[ok] acrylic " + (chkAcrylic.Checked ? "ON" : "OFF") + " (opacity " + trkOpacity.Value + "%) applied live!", false);
             };
             cardVis.Controls.Add(chkAcrylic);
 
@@ -208,8 +221,9 @@ namespace TrippyTerminal
                 if (chkPerTheme.Checked)
                 {
                     ThemeManager.ClearThemeOverride(targetThemeId);
+                    ThemeManager.SetWindowOpacityLive(100, false);
                     LoadFromPrefs(ThemeManager.GetPreferences());
-                    ShowFeedback("[ok] cleared per-theme overrides for " + targetThemeLabel + " (reverted to global defaults).", false);
+                    ShowFeedback("[ok] cleared per-theme overrides for " + targetThemeLabel + " & restored 100% solid opacity.", false);
                 }
                 else
                 {
@@ -217,7 +231,7 @@ namespace TrippyTerminal
                     def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
                     LoadFromPrefs(def);
                     ThemeManager.ApplyPreferencesLive(def);
-                    ShowFeedback("[ok] restored global defaults (speed=100%, crt=45%, text_shadow=off).", false);
+                    ShowFeedback("[ok] restored global defaults (opacity=100%, speed=100%, crt=45%, text_shadow=off).", false);
                 }
             };
             this.Controls.Add(btnReset);
@@ -348,18 +362,26 @@ namespace TrippyTerminal
 
         private void LoadFromPrefs(UserPreferences prefs)
         {
-            LoadVisualSliders();
+            isLoading = true;
+            try
+            {
+                LoadVisualSliders();
 
-            trkOpacity.Value = Math.Max(trkOpacity.Minimum, Math.Min(trkOpacity.Maximum, prefs.WindowOpacity));
-            lblOpacityVal.Text = trkOpacity.Value + "%";
-            trkFontSize.Value = Math.Max(trkFontSize.Minimum, Math.Min(trkFontSize.Maximum, prefs.FontSize));
-            lblFontVal.Text = trkFontSize.Value + " pt";
-            chkAcrylic.Checked = prefs.UseAcrylic;
-            chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
-            chkHideBanner.Checked = prefs.HidePowerShellBanner;
-            chkVsCode.Checked = prefs.SyncVsCodeTerminal;
-            chkVsCodeAnim.Checked = prefs.VsCodeAnimatedVisuals;
-            chkAutoUpdate.Checked = prefs.AutoUpdateOnLaunch;
+                trkOpacity.Value = Math.Max(trkOpacity.Minimum, Math.Min(trkOpacity.Maximum, prefs.WindowOpacity));
+                lblOpacityVal.Text = trkOpacity.Value + "%";
+                trkFontSize.Value = Math.Max(trkFontSize.Minimum, Math.Min(trkFontSize.Maximum, prefs.FontSize));
+                lblFontVal.Text = trkFontSize.Value + " pt";
+                chkAcrylic.Checked = prefs.UseAcrylic;
+                chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
+                chkHideBanner.Checked = prefs.HidePowerShellBanner;
+                chkVsCode.Checked = prefs.SyncVsCodeTerminal;
+                chkVsCodeAnim.Checked = prefs.VsCodeAnimatedVisuals;
+                chkAutoUpdate.Checked = prefs.AutoUpdateOnLaunch;
+            }
+            finally
+            {
+                isLoading = false;
+            }
         }
 
         private void ApplyCurrent()

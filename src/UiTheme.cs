@@ -127,6 +127,18 @@ namespace TrippyTerminal
                     c.ForeColor = TextPrimary;
                     c.Invalidate();
                 }
+                else if (c is TrackBar)
+                {
+                    c.BackColor = (c.Parent != null) ? c.Parent.BackColor : Surface;
+                }
+                else if (tag == "trippy_lbl_peach")
+                {
+                    c.ForeColor = LofiPeach;
+                }
+                else if (tag == "trippy_lbl_muted")
+                {
+                    c.ForeColor = TextMuted;
+                }
                 else if (c is LinkLabel)
                 {
                     LinkLabel ll = (LinkLabel)c;

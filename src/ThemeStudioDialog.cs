@@ -25,6 +25,10 @@ namespace TrippyTerminal
         private Label lblSpeedVal;
         private TrackBar trkCrt;
         private Label lblCrtVal;
+        private TrackBar trkOpacity;
+        private Label lblOpacityVal;
+        private CheckBox chkAcrylic;
+        private bool loadingStudio;
         private ComboBox cmbWavy;
 
         private TextBox txtName;
@@ -47,7 +51,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "theme_studio_&_remix";
-            this.ClientSize = UiTheme.Sz(700, 694);
+            this.ClientSize = UiTheme.Sz(700, 744);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -142,11 +146,11 @@ namespace TrippyTerminal
             pnlPreview.Paint += PnlPreview_Paint;
             cardTop.Controls.Add(pnlPreview);
 
-            // === CARD 2: COLOR TINT, SPEED & CRT SLIDERS ===
-            Panel cardTune = UiTheme.CreateCard(20, 228, 660, 214);
+            // === CARD 2: COLOR TINT, SPEED, CRT & TRANSPARENCY SLIDERS ===
+            Panel cardTune = UiTheme.CreateCard(20, 228, 660, 268);
             this.Controls.Add(cardTune);
 
-            cardTune.Controls.Add(UiTheme.CreateCommentLabel("// 02. color_palette_&_motion_sliders", 16, 10, 440));
+            cardTune.Controls.Add(UiTheme.CreateCommentLabel("// 02. color_palette_motion_&_opacity_sliders", 16, 10, 480));
 
             AddSlider(cardTune, "hue_shift (rotate palette)", 16, 36, 304, 0, 360, out trkHue, out lblHueVal, " deg");
             AddSlider(cardTune, "saturation (color vibrancy)", 340, 36, 304, 0, 200, out trkSat, out lblSatVal, "%");
@@ -155,18 +159,27 @@ namespace TrippyTerminal
             AddSlider(cardTune, "animation_speed", 340, 94, 304, 10, 200, out trkSpeed, out lblSpeedVal, "%");
 
             AddSlider(cardTune, "crt_effect (scanlines + rgb)", 16, 152, 304, 0, 100, out trkCrt, out lblCrtVal, "%");
+            AddSlider(cardTune, "window_opacity (transparency)", 340, 152, 304, 20, 100, out trkOpacity, out lblOpacityVal, "%");
+            trkOpacity.MouseUp += delegate
+            {
+                if (!loadingStudio)
+                {
+                    ThemeManager.SetWindowOpacityLive(trkOpacity.Value, chkAcrylic.Checked);
+                    ShowFeedback("[ok] window opacity set to " + trkOpacity.Value + "% live in Windows Terminal!", false);
+                }
+            };
 
             Label lblWavy = new Label();
             lblWavy.UseMnemonic = false;
             lblWavy.Text = "wavy_text:";
-            lblWavy.Location = UiTheme.Pt(340, 152);
+            lblWavy.Location = UiTheme.Pt(16, 210);
             lblWavy.Size = UiTheme.Sz(304, 18);
             lblWavy.ForeColor = UiTheme.TextMuted;
             lblWavy.Font = UiTheme.Mono(7.9f);
             cardTune.Controls.Add(lblWavy);
 
             cmbWavy = new ComboBox();
-            cmbWavy.Location = UiTheme.Pt(340, 174);
+            cmbWavy.Location = UiTheme.Pt(16, 230);
             cmbWavy.Size = UiTheme.Sz(304, 28);
             cmbWavy.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbWavy.BackColor = UiTheme.Bg;
@@ -177,8 +190,20 @@ namespace TrippyTerminal
             cmbWavy.SelectedIndex = 0;
             cardTune.Controls.Add(cmbWavy);
 
+            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (frosted glass)", 340, 230, 304, 26, false, UiTheme.Surface, UiTheme.LofiSky);
+            chkAcrylic.Font = UiTheme.Mono(7.9f);
+            chkAcrylic.CheckedChanged += delegate
+            {
+                if (loadingStudio) return;
+                if (chkAcrylic.Checked && trkOpacity.Value == 100) trkOpacity.Value = 85;
+                else if (!chkAcrylic.Checked && trkOpacity.Value < 100) trkOpacity.Value = 100;
+                ThemeManager.SetWindowOpacityLive(trkOpacity.Value, chkAcrylic.Checked);
+                ShowFeedback("[ok] acrylic " + (chkAcrylic.Checked ? "ON" : "OFF") + " (opacity " + trkOpacity.Value + "%) applied live!", false);
+            };
+            cardTune.Controls.Add(chkAcrylic);
+
             // === CARD 3: SAVE / EXPORT METADATA ===
-            Panel cardMeta = UiTheme.CreateCard(20, 452, 660, 148);
+            Panel cardMeta = UiTheme.CreateCard(20, 506, 660, 148);
             this.Controls.Add(cardMeta);
 
             cardMeta.Controls.Add(UiTheme.CreateCommentLabel("// 03. remix_name_&_credit (for saving or github submission)", 16, 10, 620));
@@ -198,25 +223,25 @@ namespace TrippyTerminal
             // Feedback line
             lblFeedback = new Label();
             lblFeedback.UseMnemonic = false;
-            lblFeedback.Location = UiTheme.Pt(20, 610);
+            lblFeedback.Location = UiTheme.Pt(20, 664);
             lblFeedback.Size = UiTheme.Sz(660, 22);
             lblFeedback.ForeColor = UiTheme.TextMuted;
             lblFeedback.Font = UiTheme.Mono(7.8f);
-            lblFeedback.Text = "[>>] tweak hue/sat/speed and hit [ preview_live ] to see it full-screen in Windows Terminal!";
+            lblFeedback.Text = "[>>] tweak hue/sat/speed/opacity and hit [ preview_live ] to see it full-screen in Windows Terminal!";
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Row
-            Button btnPreview = UiTheme.CreateButton("[ preview_live ]", 20, 640, 166, 36, UiTheme.SurfaceAlt, UiTheme.LofiSky, true);
+            Button btnPreview = UiTheme.CreateButton("[ preview_live ]", 20, 694, 166, 36, UiTheme.SurfaceAlt, UiTheme.LofiSky, true);
             btnPreview.Font = UiTheme.Mono(8.3f, FontStyle.Bold);
             btnPreview.Click += BtnPreviewLive_Click;
             this.Controls.Add(btnPreview);
 
-            Button btnExport = UiTheme.CreateButton("[ export_for_github ]", 198, 640, 198, 36, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
+            Button btnExport = UiTheme.CreateButton("[ export_for_github ]", 198, 694, 198, 36, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
             btnExport.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnExport.Click += BtnExport_Click;
             this.Controls.Add(btnExport);
 
-            Button btnSave = UiTheme.CreateButton("> save_to_my_themes", 408, 640, 272, 36, UiTheme.LofiMint, Color.FromArgb(14, 18, 26), false);
+            Button btnSave = UiTheme.CreateButton("> save_to_my_themes", 408, 694, 272, 36, UiTheme.LofiMint, Color.FromArgb(14, 18, 26), false);
             btnSave.Font = UiTheme.Mono(8.6f, FontStyle.Bold);
             btnSave.Click += BtnSaveMyThemes_Click;
             this.Controls.Add(btnSave);
@@ -323,28 +348,40 @@ namespace TrippyTerminal
         {
             ThemeInfo sel = cmbBase.SelectedItem as ThemeInfo;
             if (sel == null) return;
-            ThemeVisualSettings ts = ThemeManager.GetThemeSettings(sel.Id);
-            trkHue.Value = Math.Max(0, Math.Min(360, ts.HueShift));
-            lblHueVal.Text = trkHue.Value + " deg";
-            trkSat.Value = Math.Max(0, Math.Min(200, ts.Saturation));
-            lblSatVal.Text = trkSat.Value + "%";
-            trkBright.Value = Math.Max(20, Math.Min(100, ts.BackgroundIntensity));
-            lblBrightVal.Text = trkBright.Value + "%";
-            trkSpeed.Value = Math.Max(10, Math.Min(200, ts.AnimationSpeed));
-            lblSpeedVal.Text = trkSpeed.Value + "%";
-            trkCrt.Value = Math.Max(0, Math.Min(100, ts.CrtStrength));
-            lblCrtVal.Text = trkCrt.Value + "%";
-
-            int wi = 0;
-            for (int i = 0; i < WavyIds.Length; i++)
+            loadingStudio = true;
+            try
             {
-                if (WavyIds[i].Equals(ts.WavyTextMode, StringComparison.OrdinalIgnoreCase)) { wi = i; break; }
-            }
-            cmbWavy.SelectedIndex = wi;
+                ThemeVisualSettings ts = ThemeManager.GetThemeSettings(sel.Id);
+                UserPreferences prefs = ThemeManager.GetPreferences();
+                trkHue.Value = Math.Max(0, Math.Min(360, ts.HueShift));
+                lblHueVal.Text = trkHue.Value + " deg";
+                trkSat.Value = Math.Max(0, Math.Min(200, ts.Saturation));
+                lblSatVal.Text = trkSat.Value + "%";
+                trkBright.Value = Math.Max(20, Math.Min(100, ts.BackgroundIntensity));
+                lblBrightVal.Text = trkBright.Value + "%";
+                trkSpeed.Value = Math.Max(10, Math.Min(200, ts.AnimationSpeed));
+                lblSpeedVal.Text = trkSpeed.Value + "%";
+                trkCrt.Value = Math.Max(0, Math.Min(100, ts.CrtStrength));
+                lblCrtVal.Text = trkCrt.Value + "%";
+                trkOpacity.Value = Math.Max(20, Math.Min(100, prefs.WindowOpacity));
+                lblOpacityVal.Text = trkOpacity.Value + "%";
+                chkAcrylic.Checked = prefs.UseAcrylic;
 
-            txtName.Text = sel.DisplayName + " Remix";
-            txtDesc.Text = "Custom palette remix of " + sel.DisplayName;
-            if (pnlPreview != null) pnlPreview.Invalidate();
+                int wi = 0;
+                for (int i = 0; i < WavyIds.Length; i++)
+                {
+                    if (WavyIds[i].Equals(ts.WavyTextMode, StringComparison.OrdinalIgnoreCase)) { wi = i; break; }
+                }
+                cmbWavy.SelectedIndex = wi;
+
+                txtName.Text = sel.DisplayName + " Remix";
+                txtDesc.Text = "Custom palette remix of " + sel.DisplayName;
+                if (pnlPreview != null) pnlPreview.Invalidate();
+            }
+            finally
+            {
+                loadingStudio = false;
+            }
         }
 
         private ThemeVisualSettings ReadCurrentSettings()
@@ -369,8 +406,9 @@ namespace TrippyTerminal
             try
             {
                 ThemeVisualSettings ts = ReadCurrentSettings();
+                ThemeManager.SetWindowOpacityLive(trkOpacity.Value, chkAcrylic.Checked);
                 ThemeManager.SaveThemeSettings(sel.Id, ts);
-                ThemeManager.ApplyTheme(sel, true, false, false);
+                ThemeManager.ApplyTheme(sel, true, false, ThemeManager.GetStylizedStatusBarEnabled());
                 ShowFeedback("[ok] live preview applied to Windows Terminal! (saved as per-theme settings for " + sel.DisplayName + ")", false);
             }
             catch (Exception ex)

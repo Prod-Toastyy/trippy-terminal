@@ -28,6 +28,12 @@ namespace TrippyTerminal
         private CheckBox chkWt;
         private CheckBox chkPrompt;
         private CheckBox chkStylizedBar;
+        private TrackBar trkMainOpacity;
+        private Label lblMainOpacityVal;
+        private Button btnSolidOpacity;
+        private CheckBox chkMainAcrylic;
+        private bool syncingOpacityUi;
+        private System.Windows.Forms.Timer opacityApplyTimer;
         private Button btnCustomize;
         private Button btnStudio;
         private Button btnAiCli;
@@ -56,7 +62,7 @@ namespace TrippyTerminal
             this.skipAutoUpdate = skipAutoUpdate;
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "trippy-terminal :: v" + ThemeManager.AppVersion;
-            this.ClientSize = UiTheme.Sz(560, 594);
+            this.ClientSize = UiTheme.Sz(560, 630);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -66,8 +72,17 @@ namespace TrippyTerminal
             this.Icon = UiTheme.CreateAppIcon();
 
             BuildUi();
+            SyncMainOpacityFromPrefs();
             LoadThemes(true);
             RefreshNerdFontBadge();
+
+            opacityApplyTimer = new System.Windows.Forms.Timer();
+            opacityApplyTimer.Interval = 110;
+            opacityApplyTimer.Tick += delegate
+            {
+                opacityApplyTimer.Stop();
+                ApplyMainOpacityLive();
+            };
 
             animTimer = new System.Windows.Forms.Timer();
             animTimer.Interval = 33;
@@ -156,8 +171,8 @@ namespace TrippyTerminal
             };
             this.Controls.Add(themeCombo);
 
-            // Targets & AI CLI Card
-            Panel optsCard = UiTheme.CreateCard(20, 338, 520, 74);
+            // Targets, Live Opacity & AI CLI Card
+            Panel optsCard = UiTheme.CreateCard(20, 338, 520, 110);
             this.Controls.Add(optsCard);
 
             chkWt = UiTheme.CreateCheck("wt_shader (Windows Terminal)", 12, 10, 250, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
@@ -188,8 +203,94 @@ namespace TrippyTerminal
             };
             optsCard.Controls.Add(btnAiCli);
 
+            // Live Window Opacity (Transparency) Row
+            Label lblOpTitle = new Label();
+            lblOpTitle.UseMnemonic = false;
+            lblOpTitle.Text = "window_opacity:";
+            lblOpTitle.Location = UiTheme.Pt(12, 76);
+            lblOpTitle.Size = UiTheme.Sz(110, 20);
+            lblOpTitle.ForeColor = UiTheme.TextMuted;
+            lblOpTitle.Font = UiTheme.Mono(7.8f);
+            lblOpTitle.Tag = "trippy_lbl_muted";
+            optsCard.Controls.Add(lblOpTitle);
+
+            trkMainOpacity = new TrackBar();
+            trkMainOpacity.AutoSize = false;
+            trkMainOpacity.Location = UiTheme.Pt(122, 72);
+            trkMainOpacity.Size = UiTheme.Sz(188, 26);
+            trkMainOpacity.Minimum = 20;
+            trkMainOpacity.Maximum = 100;
+            trkMainOpacity.Value = 100;
+            trkMainOpacity.TickStyle = TickStyle.None;
+            trkMainOpacity.BackColor = UiTheme.Surface;
+            trkMainOpacity.ValueChanged += delegate
+            {
+                if (lblMainOpacityVal != null) lblMainOpacityVal.Text = trkMainOpacity.Value + "%";
+                if (!syncingOpacityUi && opacityApplyTimer != null)
+                {
+                    opacityApplyTimer.Stop();
+                    opacityApplyTimer.Start();
+                }
+            };
+            trkMainOpacity.MouseUp += delegate
+            {
+                if (!syncingOpacityUi)
+                {
+                    if (opacityApplyTimer != null) opacityApplyTimer.Stop();
+                    ApplyMainOpacityLive();
+                }
+            };
+            optsCard.Controls.Add(trkMainOpacity);
+            lblOpTitle.BringToFront();
+
+            lblMainOpacityVal = new Label();
+            lblMainOpacityVal.UseMnemonic = false;
+            lblMainOpacityVal.Location = UiTheme.Pt(312, 76);
+            lblMainOpacityVal.Size = UiTheme.Sz(44, 20);
+            lblMainOpacityVal.TextAlign = ContentAlignment.MiddleRight;
+            lblMainOpacityVal.ForeColor = UiTheme.LofiPeach;
+            lblMainOpacityVal.Font = UiTheme.Mono(8.1f, FontStyle.Bold);
+            lblMainOpacityVal.Text = "100%";
+            lblMainOpacityVal.Tag = "trippy_lbl_peach";
+            optsCard.Controls.Add(lblMainOpacityVal);
+            lblMainOpacityVal.BringToFront();
+
+            btnSolidOpacity = UiTheme.CreateButton("solid", 362, 73, 52, 24, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            btnSolidOpacity.Font = UiTheme.Mono(7.5f, FontStyle.Bold);
+            btnSolidOpacity.Click += delegate
+            {
+                syncingOpacityUi = true;
+                trkMainOpacity.Value = 100;
+                lblMainOpacityVal.Text = "100%";
+                chkMainAcrylic.Checked = false;
+                syncingOpacityUi = false;
+                ApplyMainOpacityLive();
+            };
+            optsCard.Controls.Add(btnSolidOpacity);
+
+            chkMainAcrylic = UiTheme.CreateCheck("acrylic", 422, 73, 88, 24, false, UiTheme.Surface, UiTheme.LofiSky);
+            chkMainAcrylic.Font = UiTheme.Mono(7.8f);
+            chkMainAcrylic.Tag = "trippy_chk_sky";
+            chkMainAcrylic.CheckedChanged += delegate
+            {
+                if (syncingOpacityUi) return;
+                syncingOpacityUi = true;
+                if (chkMainAcrylic.Checked && trkMainOpacity.Value == 100)
+                {
+                    trkMainOpacity.Value = 85;
+                }
+                else if (!chkMainAcrylic.Checked && trkMainOpacity.Value < 100)
+                {
+                    trkMainOpacity.Value = 100;
+                }
+                lblMainOpacityVal.Text = trkMainOpacity.Value + "%";
+                syncingOpacityUi = false;
+                ApplyMainOpacityLive();
+            };
+            optsCard.Controls.Add(chkMainAcrylic);
+
             // Customize + Theme Studio Row (Community Browser removed for now)
-            btnCustomize = UiTheme.CreateButton(":: customize_per_theme ::", 20, 420, 254, 34, UiTheme.Surface, UiTheme.LofiLilac, true);
+            btnCustomize = UiTheme.CreateButton(":: customize_per_theme ::", 20, 456, 254, 34, UiTheme.Surface, UiTheme.LofiLilac, true);
             btnCustomize.Font = UiTheme.Mono(8.3f, FontStyle.Bold);
             btnCustomize.Click += delegate
             {
@@ -199,6 +300,7 @@ namespace TrippyTerminal
                 {
                     dlg.ShowDialog(this);
                 }
+                SyncMainOpacityFromPrefs();
                 UserPreferences p = ThemeManager.GetPreferences();
                 if (!p.AutoUpdateOnLaunch)
                 {
@@ -207,7 +309,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnCustomize);
 
-            btnStudio = UiTheme.CreateButton("[ theme_studio_&_remix ]", 286, 420, 254, 34, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
+            btnStudio = UiTheme.CreateButton("[ theme_studio_&_remix ]", 286, 456, 254, 34, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
             btnStudio.Font = UiTheme.Mono(8.3f, FontStyle.Bold);
             btnStudio.Click += delegate
             {
@@ -223,16 +325,17 @@ namespace TrippyTerminal
                         SetStatus("[ok] saved & applied remix '" + dlg.SavedNewThemeId + "'!", false);
                     }
                 }
+                SyncMainOpacityFromPrefs();
             };
             this.Controls.Add(btnStudio);
 
             // Primary Action Row
-            btnApply = UiTheme.CreateButton("> apply_theme", 20, 464, 262, 42, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            btnApply = UiTheme.CreateButton("> apply_theme", 20, 500, 262, 42, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnApply.Font = UiTheme.Mono(9.6f, FontStyle.Bold);
             btnApply.Click += BtnApply_Click;
             this.Controls.Add(btnApply);
 
-            btnDefault = UiTheme.CreateButton("reset_default", 294, 464, 246, 42, UiTheme.Surface, UiTheme.TextPrimary, true);
+            btnDefault = UiTheme.CreateButton("reset_default", 294, 500, 246, 42, UiTheme.Surface, UiTheme.TextPrimary, true);
             btnDefault.FlatAppearance.MouseOverBackColor = Color.FromArgb(58, 32, 46);
             btnDefault.Font = UiTheme.Mono(9.2f, FontStyle.Bold);
             btnDefault.Click += BtnDefault_Click;
@@ -241,7 +344,7 @@ namespace TrippyTerminal
             // Terminal Log Feedback
             lblStatus = new Label();
             lblStatus.UseMnemonic = false;
-            lblStatus.Location = UiTheme.Pt(20, 514);
+            lblStatus.Location = UiTheme.Pt(20, 550);
             lblStatus.Size = UiTheme.Sz(520, 24);
             lblStatus.ForeColor = UiTheme.TextMuted;
             lblStatus.Font = UiTheme.Mono(8.0f);
@@ -249,7 +352,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblStatus);
 
             // Footer Links
-            lnkFolder = UiTheme.CreateLink("./shaders", 20, 542, UiTheme.LofiSky);
+            lnkFolder = UiTheme.CreateLink("./shaders", 20, 578, UiTheme.LofiSky);
             lnkFolder.Tag = "trippy_link_sky";
             lnkFolder.Click += delegate
             {
@@ -262,7 +365,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkFolder);
 
-            lnkSubmit = UiTheme.CreateLink("+ submit_theme (get_credited)", 128, 542, UiTheme.LofiMint);
+            lnkSubmit = UiTheme.CreateLink("+ submit_theme (get_credited)", 128, 578, UiTheme.LofiMint);
             lnkSubmit.Tag = "trippy_link_mint";
             lnkSubmit.Click += delegate
             {
@@ -271,7 +374,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkSubmit);
 
-            lnkRefresh = UiTheme.CreateLink("[refresh]", 464, 542, UiTheme.LofiPeach);
+            lnkRefresh = UiTheme.CreateLink("[refresh]", 464, 578, UiTheme.LofiPeach);
             lnkRefresh.Tag = "trippy_link_peach";
             lnkRefresh.Click += delegate
             {
@@ -282,7 +385,7 @@ namespace TrippyTerminal
             this.Controls.Add(lnkRefresh);
 
             lblVersion = new Label();
-            lblVersion.Location = UiTheme.Pt(20, 566);
+            lblVersion.Location = UiTheme.Pt(20, 602);
             lblVersion.Size = UiTheme.Sz(520, 18);
             lblVersion.ForeColor = UiTheme.TextDim;
             lblVersion.Font = UiTheme.Mono(7.6f);
@@ -354,6 +457,41 @@ namespace TrippyTerminal
             t.Start();
         }
 
+        private void SyncMainOpacityFromPrefs()
+        {
+            if (trkMainOpacity == null || chkMainAcrylic == null) return;
+            syncingOpacityUi = true;
+            try
+            {
+                UserPreferences p = ThemeManager.GetPreferences();
+                int op = Math.Max(trkMainOpacity.Minimum, Math.Min(trkMainOpacity.Maximum, p.WindowOpacity));
+                trkMainOpacity.Value = op;
+                if (lblMainOpacityVal != null) lblMainOpacityVal.Text = op + "%";
+                chkMainAcrylic.Checked = p.UseAcrylic;
+            }
+            finally
+            {
+                syncingOpacityUi = false;
+            }
+        }
+
+        private void ApplyMainOpacityLive()
+        {
+            if (trkMainOpacity == null || chkMainAcrylic == null) return;
+            try
+            {
+                int op = trkMainOpacity.Value;
+                bool acr = chkMainAcrylic.Checked;
+                ThemeManager.SetWindowOpacityLive(op, acr);
+                string desc = (op == 100 && !acr) ? "100% (solid)" : (op + "% (acrylic " + (acr ? "ON" : "OFF") + ")");
+                SetStatus("[ok] window opacity set to " + desc + " live in Windows Terminal!", false);
+            }
+            catch (Exception ex)
+            {
+                SetStatus("[err] " + ex.Message, true);
+            }
+        }
+
         private void RefreshNerdFontBadge()
         {
             bool hasFont = ThemeManager.IsNerdFontInstalled();
@@ -361,7 +499,7 @@ namespace TrippyTerminal
             {
                 lblFontStatus.Text = "[ok] nerd_font_ready";
                 lblFontStatus.ForeColor = UiTheme.LofiMint;
-                lblFontStatus.Location = UiTheme.Pt(330, 218);
+                lblFontStatus.Location = UiTheme.Pt(330, 272);
                 lblFontStatus.Size = UiTheme.Sz(210, 20);
                 btnInstallFont.Visible = false;
             }
@@ -369,7 +507,7 @@ namespace TrippyTerminal
             {
                 lblFontStatus.Text = "[!] nerd_font_missing";
                 lblFontStatus.ForeColor = UiTheme.LofiPeach;
-                lblFontStatus.Location = UiTheme.Pt(236, 218);
+                lblFontStatus.Location = UiTheme.Pt(236, 272);
                 lblFontStatus.Size = UiTheme.Sz(176, 20);
                 btnInstallFont.Visible = true;
             }
@@ -469,6 +607,7 @@ namespace TrippyTerminal
             if (btnCustomize != null) btnCustomize.ForeColor = UiTheme.LofiLilac;
             if (btnStudio != null) btnStudio.ForeColor = UiTheme.LofiPeach;
             if (btnAiCli != null) btnAiCli.ForeColor = UiTheme.LofiMint;
+            if (btnSolidOpacity != null) btnSolidOpacity.ForeColor = UiTheme.LofiMint;
             if (btnDefault != null) btnDefault.ForeColor = UiTheme.TextPrimary;
             if (lblVersion != null && lblVersion.ForeColor == UiTheme.TextDim) lblVersion.ForeColor = UiTheme.TextDim;
 
@@ -1079,6 +1218,7 @@ namespace TrippyTerminal
             {
                 string msg = ThemeManager.ResetToDefault(chkWt.Checked, chkPrompt.Checked, true);
                 activeThemeId = "default";
+                SyncMainOpacityFromPrefs();
                 themeCombo.Invalidate();
                 previewPanel.Invalidate();
                 SetStatus("[ok] " + msg, false);
@@ -1097,10 +1237,18 @@ namespace TrippyTerminal
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && animTimer != null)
+            if (disposing)
             {
-                animTimer.Stop();
-                animTimer.Dispose();
+                if (animTimer != null)
+                {
+                    animTimer.Stop();
+                    animTimer.Dispose();
+                }
+                if (opacityApplyTimer != null)
+                {
+                    opacityApplyTimer.Stop();
+                    opacityApplyTimer.Dispose();
+                }
             }
             base.Dispose(disposing);
         }
