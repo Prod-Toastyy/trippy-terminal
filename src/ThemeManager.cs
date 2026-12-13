@@ -78,8 +78,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.9.0";
-        public const string AssetsVersion = "2.9.0";
+        public const string AppVersion = "2.10.0";
+        public const string AssetsVersion = "2.10.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -96,6 +96,16 @@ namespace TrippyTerminal
         public static string ShadersDir
         {
             get { return Path.Combine(UserProfileDir, ".terminal-shaders"); }
+        }
+
+        public static string AgyCliDir
+        {
+            get { return Path.Combine(UserProfileDir, @".gemini\antigravity-cli"); }
+        }
+
+        public static string AgyCliSettingsPath
+        {
+            get { return Path.Combine(AgyCliDir, "settings.json"); }
         }
 
         public static string ClaudeDir
@@ -267,7 +277,7 @@ namespace TrippyTerminal
                 new string[] { "campfire", "cozy", "fire", "winter", "winter-campfire" },
                 "Cozy Campfire", "toastyy",
                 "Starry forest clearing + stone campfire with dancing flames & rising embers",
-                "winter-campfire.hlsl", "agy-winter-campfire.js", null,
+                "winter-campfire.hlsl", "trippy-statusline.js", null,
                 "#0D0B12", "6", "winter",
                 Color.FromArgb(18, 18, 36), Color.FromArgb(228, 92, 24), Color.FromArgb(255, 198, 72),
                 Color.FromArgb(238, 96, 44)));
@@ -277,7 +287,7 @@ namespace TrippyTerminal
                 new string[] { "snow", "pixel", "pixelsnow", "pixel-snow" },
                 "Pixel Snow", "toastyy",
                 "Detailed 8-bit crystal snowflake sprites + starlight + glittery snow bar",
-                "pixel-snow.hlsl", "tokyo-trippy-statusline.js", null,
+                "pixel-snow.hlsl", "trippy-statusline.js", null,
                 "#070B18", "4", "pixel-snow",
                 Color.FromArgb(10, 18, 48), Color.FromArgb(72, 130, 224), Color.FromArgb(185, 222, 255),
                 Color.FromArgb(88, 166, 255)));
@@ -287,7 +297,7 @@ namespace TrippyTerminal
                 new string[] { "trippy", "aurora", "crt", "tokyo" },
                 "Trippy Aurora", "toastyy",
                 "Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow bar",
-                "crt-chromatic.hlsl", "agy-tokyo-trippy.js", null,
+                "crt-chromatic.hlsl", "trippy-statusline.js", null,
                 "#13141F", "4", "trippy",
                 Color.FromArgb(88, 22, 132), Color.FromArgb(14, 118, 138), Color.FromArgb(145, 22, 92),
                 Color.FromArgb(182, 86, 255)));
@@ -992,20 +1002,17 @@ namespace TrippyTerminal
                 }
             }
 
-            if (enableStylizedBar && !string.IsNullOrEmpty(theme.StatuslineFileName))
+            if (enableStylizedBar)
             {
-                string statusPath = Path.Combine(ClaudeDir, theme.StatuslineFileName).Replace('\\', '/');
-                string cmd = "node " + statusPath;
-                if (!string.IsNullOrEmpty(theme.StatuslineArgs))
-                {
-                    cmd += " " + theme.StatuslineArgs;
-                }
+                string cmd = GetLiveStatuslineCommand();
                 PatchClaudeStatusline(cmd);
+                PatchAgyCliStatusline(cmd);
                 notes.Add("Stylized Bar ON");
             }
-            else if (!enableStylizedBar)
+            else
             {
                 RemoveClaudeStatusline();
+                RemoveAgyCliStatusline();
                 notes.Add("Stylized Bar OFF");
             }
 
@@ -1048,6 +1055,7 @@ namespace TrippyTerminal
             if (resetStatusline)
             {
                 RemoveClaudeStatusline();
+                RemoveAgyCliStatusline();
                 notes.Add("Stylized Bar OFF");
             }
 
@@ -1152,29 +1160,73 @@ namespace TrippyTerminal
             File.WriteAllText(settingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
 
-        public static string GetStatuslineCommandForTheme(ThemeInfo theme)
+        public static string GetLiveStatuslineCommand()
         {
             EnsureBuiltInAssets(false);
-            string fileName = (theme != null && !string.IsNullOrEmpty(theme.StatuslineFileName))
-                ? theme.StatuslineFileName
-                : "trippy-statusline.js";
-            string statusPath = Path.Combine(ClaudeDir, fileName).Replace('\\', '/');
-            string cmd = "node " + statusPath;
-            if (theme != null && !string.IsNullOrEmpty(theme.StatuslineArgs))
-            {
-                cmd += " " + theme.StatuslineArgs;
-            }
-            return cmd;
+            string statusPath = Path.Combine(ClaudeDir, "trippy-statusline.js").Replace('\\', '/');
+            return "node " + statusPath;
+        }
+
+        public static string GetStatuslineCommandForTheme(ThemeInfo theme)
+        {
+            // Unified script reads activeTheme live from ~/.trippy-terminal/state.json on every redraw!
+            return GetLiveStatuslineCommand();
         }
 
         public static string GetAgyStatuslineSlashCommand(ThemeInfo theme)
         {
-            return "/statusline " + GetStatuslineCommandForTheme(theme);
+            return "/statusline " + GetLiveStatuslineCommand();
         }
 
         public static void EnableClaudeStatuslineForTheme(ThemeInfo theme)
         {
-            PatchClaudeStatusline(GetStatuslineCommandForTheme(theme));
+            PatchClaudeStatusline(GetLiveStatuslineCommand());
+        }
+
+        public static void EnableAgyCliStatuslineForTheme(ThemeInfo theme)
+        {
+            PatchAgyCliStatusline(GetLiveStatuslineCommand());
+        }
+
+        public static bool IsAgyCliStatuslineConfigured()
+        {
+            try
+            {
+                if (!File.Exists(AgyCliSettingsPath)) return false;
+                Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(AgyCliSettingsPath, Utf8NoBom));
+                return root.ContainsKey("statusLine");
+            }
+            catch { return false; }
+        }
+
+        private static void PatchAgyCliStatusline(string command)
+        {
+            if (!Directory.Exists(AgyCliDir)) return;
+            Dictionary<string, object> root = File.Exists(AgyCliSettingsPath)
+                ? JsonHelper.ParseObject(File.ReadAllText(AgyCliSettingsPath, Utf8NoBom))
+                : new Dictionary<string, object>();
+
+            Dictionary<string, object> statusLine = new Dictionary<string, object>();
+            statusLine["type"] = "command";
+            statusLine["command"] = command;
+            root["statusLine"] = statusLine;
+
+            File.WriteAllText(AgyCliSettingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
+        }
+
+        public static void RemoveAgyCliStatusline()
+        {
+            if (!File.Exists(AgyCliSettingsPath)) return;
+            try
+            {
+                Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(AgyCliSettingsPath, Utf8NoBom));
+                if (root.ContainsKey("statusLine"))
+                {
+                    root.Remove("statusLine");
+                    File.WriteAllText(AgyCliSettingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
+                }
+            }
+            catch { }
         }
 
         public static bool IsClaudeStatuslineConfigured()

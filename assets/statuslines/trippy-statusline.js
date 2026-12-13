@@ -1,110 +1,225 @@
-// Unified themed statusline for Trippy Terminal (Claude Code / agy)
-// Usage: node trippy-statusline.js <theme-id>
+// Trippy Terminal Unified Live Statusline (Claude Code + Antigravity / Gemini CLI)
+// Reads activeTheme live from ~/.trippy-terminal/state.json (or optional CLI arg override)
+// Output format:
+//   ⟦📁 dark_tides 🌿 branch⟧ ✧ ⟦🧊 ●●○○○○○○○○ 20%⟧ ⋆ ⟦🤖 Opus 5.5⟧ ˚ ⟦⏳ 5h 89%⟧ ❀ ⟦💸 ~$4.01⟧
 const fs = require('fs');
 const path = require('path');
 
-const themeId = (process.argv[2] || 'matrix-aurora').toLowerCase();
+const home = process.env.USERPROFILE || process.env.HOME || '';
+
+function resolveActiveTheme() {
+  const arg = (process.argv[2] || '').trim().toLowerCase();
+  if (arg && arg !== 'auto') return arg;
+  try {
+    const statePath = path.join(home, '.trippy-terminal', 'state.json');
+    if (fs.existsSync(statePath)) {
+      const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      if (state && typeof state.activeTheme === 'string' && state.activeTheme && state.activeTheme !== 'default') {
+        return state.activeTheme.toLowerCase();
+      }
+    }
+  } catch {}
+  return 'trippy-aurora';
+}
 
 const THEMES = {
+  'trippy-aurora': {
+    stops: [[210, 95, 255], [45, 225, 245], [255, 85, 195], [115, 245, 200]],
+    seps: ['\u2727', '\u22C6', '\u02DA', '\u2740'],
+    stages: [
+      ['\u{1F9CD}', '\u{1F636}', '\u{1FAE5}', '\u{1F610}', '\u{1F642}'],
+      ['\u{1F9CA}', '\u2744\uFE0F', '\u2603\uFE0F', '\u{1F976}'],
+      ['\u{1F525}', '\u{1F336}\uFE0F', '\u{1F975}', '\u{1F4A5}'],
+      ['\u{1F914}', '\u{1F9E0}', '\u{1F92F}', '\u{1F9D0}'],
+    ],
+  },
+  'pixel-snow': {
+    stops: [[255, 52, 78], [255, 208, 92], [52, 242, 132], [115, 195, 255]],
+    seps: ['\u2744', '\u2745', '\u2746', '\u273B'],
+    stages: [
+      ['\u{1FAE5}', '\u{1F636}', '\u{1F642}'],
+      ['\u2744\uFE0F', '\u{1F9CA}', '\u2603\uFE0F', '\u26C4', '\u{1F427}', '\u{1F328}\uFE0F'],
+      ['\u{1F525}', '\u{1F336}\uFE0F', '\u{1F975}', '\u2668\uFE0F'],
+      ['\u{1F914}', '\u{1F9E0}', '\u{1F92F}', '\u{1F9D0}'],
+    ],
+  },
   'matrix-aurora': {
-    stops: [[20, 255, 110], [0, 235, 190], [120, 110, 255], [0, 220, 95], [160, 255, 200]],
-    icons: { dir: '\uFF71', ctx: '\uFF76', model: '\uFF80', time: '\u{1F552}' },
-    bookendChars: ['\uFF71','\uFF72','\uFF73','\uFF74','\uFF75','\uFF76','\uFF77','\uFF78','\uFF79','\uFF7A','\uFF7B','\uFF7C','\uFF7D','\uFF7E','\uFF7F','\uFF80','\uFF81','\uFF82','\uFF83','\uFF84','0','1','2','3','5','7','8','9',':','+','=','*','Z','N','R','X'],
-    bookendLen: 6,
+    stops: [[20, 255, 110], [0, 235, 190], [125, 110, 255], [0, 220, 95], [165, 255, 205]],
+    seps: ['\uFF71', '\uFF76', '\uFF80', '\uFF7C'],
+    stages: [
+      ['\u{1F4A4}', '\u{1F48A}'],
+      ['\u{1F50B}', '\u{1F576}\uFE0F', '\u{1F4DF}', '\u{1F49A}'],
+      ['\u26A1', '\u{1F9EC}', '\u{1F513}', '\u{1F47E}'],
+      ['\u{1F9E0}', '\u{1F92F}', '\u{1F441}\uFE0F', '\u{1F300}'],
+    ],
+  },
+  'winter-campfire': {
+    stops: [[255, 58, 52], [255, 138, 42], [255, 218, 96], [52, 232, 124]],
+    seps: ['\u2727', '\u2738', '\u02DA', '\u2734'],
+    stages: [
+      ['\u{1FAB5}', '\u{1FAA8}'],
+      ['\u{1F56F}\uFE0F', '\u2728', '\u{1F525}'],
+      ['\u{1F525}', '\u{1F3D5}\uFE0F', '\u{1F387}', '\u2604\uFE0F'],
+      ['\u{1F30B}', '\u{1F4A5}', '\u2600\uFE0F', '\u{1F92F}'],
+    ],
   },
   'midnight-fireworks': {
     stops: [[255, 70, 120], [255, 210, 65], [65, 230, 255], [190, 95, 255], [255, 120, 50]],
-    icons: { dir: '\u{1F386}', ctx: '\u{1F387}', model: '\u2728', time: '\u{1F552}' },
-    bookendChars: ['\u2728', '\u2734', '\u2738', '\u2726', '\u00B7', '\u2217'],
-    bookendLen: 4,
+    seps: ['\u2726', '\u2734', '\u2738', '\u2727'],
+    stages: [
+      ['\u{1F9E8}', '\u{1F56F}\uFE0F'],
+      ['\u{1F680}', '\u2728', '\u{1F320}'],
+      ['\u{1F386}', '\u{1F387}', '\u{1F4A5}'],
+      ['\u{1F30C}', '\u{1F387}', '\u{1F386}', '\u{1F92F}'],
+    ],
   },
   'liquid-gold': {
-    stops: [[255, 215, 70], [255, 175, 30], [255, 245, 175], [218, 152, 24], [255, 200, 60]],
-    icons: { dir: '\u{1F451}', ctx: '\u2728', model: '\u{1F3C6}', time: '\u{1F552}' },
-    bookendChars: ['\u25C6', '\u2726', '\u25C7', '\u00B7'],
-    bookendLen: 3,
+    stops: [[255, 215, 70], [255, 175, 30], [255, 245, 175], [218, 152, 24]],
+    seps: ['\u25C6', '\u2726', '\u25C7', '\u2727'],
+    stages: [
+      ['\u{1FAA8}', '\u{1FA99}'],
+      ['\u{1FA99}', '\u{1F3C5}', '\u2728'],
+      ['\u{1F3C6}', '\u{1F451}', '\u{1F49B}'],
+      ['\u{1F48E}', '\u{1F451}', '\u{1F31F}', '\u2600\uFE0F'],
+    ],
   },
   'rgb-hyperdrive': {
     stops: [[255, 45, 75], [255, 175, 25], [60, 245, 110], [35, 210, 255], [175, 75, 255], [255, 65, 195]],
-    icons: { dir: '\u{1F308}', ctx: '\u26A1', model: '\u{1F680}', time: '\u{1F552}' },
-    bookendChars: ['\u25B8', '\u25B9', '\u26A1', '\u2726'],
-    bookendLen: 3,
+    seps: ['\u2727', '\u22C6', '\u02DA', '\u2740'],
+    stages: [
+      ['\u{1F642}', '\u{1F60E}', '\u{1F929}'],
+      ['\u{1F6F8}', '\u26A1', '\u{1F308}', '\u{1F4AB}'],
+      ['\u{1F680}', '\u{1F525}', '\u{1F4A5}', '\u{1F975}'],
+      ['\u{1F9E0}', '\u{1F92F}', '\u{1F30C}', '\u{1F441}\uFE0F'],
+    ],
   },
   'sakura-pink': {
-    stops: [[255, 80, 165], [255, 150, 205], [255, 210, 232], [235, 60, 150], [255, 120, 190]],
-    icons: { dir: '\u{1F338}', ctx: '\u{1F497}', model: '\u{1F33A}', time: '\u{1F552}' },
-    bookendChars: ['\u{1F338}', '\u273F', '\u2740', '\u00B7'],
-    bookendLen: 3,
+    stops: [[255, 80, 165], [255, 150, 205], [255, 212, 234], [235, 60, 150]],
+    seps: ['\u273F', '\u2727', '\u02DA', '\u2740'],
+    stages: [
+      ['\u{1F331}', '\u{1F33F}'],
+      ['\u{1F337}', '\u{1FAB7}', '\u{1F380}'],
+      ['\u{1F338}', '\u{1F33A}', '\u{1F496}'],
+      ['\u{1F338}', '\u{1F490}', '\u2728', '\u{1F98B}'],
+    ],
   },
   'purple-ocean': {
-    stops: [[180, 95, 255], [125, 80, 255], [225, 145, 255], [140, 55, 225], [200, 115, 255]],
-    icons: { dir: '\u{1F30A}', ctx: '\u{1F319}', model: '\u{1F52E}', time: '\u{1F552}' },
-    bookendChars: ['\u2248', '\u223C', '\u2727', '\u00B7'],
-    bookendLen: 4,
+    stops: [[180, 95, 255], [125, 80, 255], [225, 145, 255], [140, 55, 225]],
+    seps: ['\u2248', '\u2727', '\u223C', '\u02DA'],
+    stages: [
+      ['\u{1F4A7}', '\u{1FAE7}'],
+      ['\u{1F30A}', '\u{1F41A}', '\u{1F319}'],
+      ['\u{1F30A}', '\u{1F300}', '\u26A1'],
+      ['\u{1F32A}\uFE0F', '\u{1F30A}', '\u{1F315}', '\u{1F52E}'],
+    ],
   },
   'cyber-synthwave': {
     stops: [[255, 42, 165], [255, 165, 40], [30, 235, 255], [185, 60, 255]],
-    icons: { dir: '\u{1F306}', ctx: '\u{1F576}', model: '\u26A1', time: '\u{1F552}' },
-    bookendChars: ['\u25B2', '\u25B3', '\u2581', '\u2582'],
-    bookendLen: 3,
+    seps: ['\u25B2', '\u2727', '\u25B3', '\u02DA'],
+    stages: [
+      ['\u{1F4FC}', '\u{1F4BE}'],
+      ['\u{1F579}\uFE0F', '\u{1F576}\uFE0F', '\u{1F306}'],
+      ['\u{1F3CE}\uFE0F', '\u26A1', '\u{1F307}'],
+      ['\u{1F680}', '\u{1F4A5}', '\u{1F92F}', '\u{1F30C}'],
+    ],
   },
   'volcanic-lava': {
     stops: [[255, 55, 20], [255, 135, 20], [255, 225, 85], [215, 30, 15]],
-    icons: { dir: '\u{1F30B}', ctx: '\u{1F525}', model: '\u2604', time: '\u{1F552}' },
-    bookendChars: ['\u25C8', '\u25AA', '\u00B7', '\u2739'],
-    bookendLen: 3,
+    seps: ['\u25C8', '\u2739', '\u02DA', '\u2727'],
+    stages: [
+      ['\u{1FAA8}', '\u26F0\uFE0F'],
+      ['\u{1F4A8}', '\u2668\uFE0F', '\u{1F525}'],
+      ['\u{1F30B}', '\u{1F525}', '\u2604\uFE0F'],
+      ['\u{1F30B}', '\u{1F4A5}', '\u2600\uFE0F', '\u{1F92F}'],
+    ],
   },
   'cosmic-blackhole': {
     stops: [[255, 175, 70], [255, 105, 35], [135, 175, 255], [185, 110, 255]],
-    icons: { dir: '\u{1F30C}', ctx: '\u{1FA90}', model: '\u2728', time: '\u{1F552}' },
-    bookendChars: ['\u2726', '\u2727', '\u22C6', '\u00B7'],
-    bookendLen: 4,
+    seps: ['\u2726', '\u22C6', '\u2727', '\u02DA'],
+    stages: [
+      ['\u{1F311}', '\u2728'],
+      ['\u{1F319}', '\u{1FA90}', '\u{1F320}'],
+      ['\u2600\uFE0F', '\u{1F4AB}', '\u{1F30C}'],
+      ['\u{1F573}\uFE0F', '\u{1F300}', '\u{1F30C}', '\u{1F92F}'],
+    ],
   },
 };
 
-const cfg = THEMES[themeId] || THEMES['matrix-aurora'];
+function prettyModel(rawName) {
+  if (!rawName) return 'AI';
+  const m = /(fable|opus|sonnet|haiku)-(\d+)-(\d+)/i.exec(rawName);
+  if (m) return m[1].charAt(0).toUpperCase() + m[1].slice(1) + ' ' + m[2] + '.' + m[3];
+  return rawName;
+}
+
+function getGitBranch(dir) {
+  try {
+    let cur = dir;
+    for (let i = 0; i < 6; i++) {
+      const headPath = path.join(cur, '.git', 'HEAD');
+      if (fs.existsSync(headPath)) {
+        const head = fs.readFileSync(headPath, 'utf8').trim();
+        return head.startsWith('ref: refs/heads/') ? head.slice(16) : head.slice(0, 7);
+      }
+      const parent = path.dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  } catch {}
+  return '';
+}
+
+function extractFiveHourPct(data) {
+  const rl = data.rate_limits || data.rateLimits || data.usage?.rateLimits || data.usage?.rate_limits;
+  if (Array.isArray(rl)) {
+    const fh = rl.find(r => r && (r.kind === 'five_hour' || r.window === '5h' || r.name === 'five_hour'));
+    if (fh != null) {
+      const v = Number(fh.percentUsed ?? fh.used_percentage ?? fh.percent_used);
+      if (Number.isFinite(v)) return Math.round(v);
+    }
+  } else if (rl && typeof rl === 'object') {
+    const fh = rl.five_hour || rl['5h'] || rl.fiveHour;
+    if (fh && typeof fh === 'object') {
+      const v = Number(fh.used_percentage ?? fh.percentUsed ?? fh.percent_used);
+      if (Number.isFinite(v)) return Math.round(v);
+    }
+  }
+  const direct = Number(data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage);
+  if (Number.isFinite(direct)) return Math.round(direct);
+  return null;
+}
+
+function extractUsd(data) {
+  const raw = data.cost?.total_cost_usd ?? data.cost?.usd ?? data.usage?.cost?.usd ?? data.total_cost_usd;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return n < 0.01 && n > 0 ? `~$${n.toFixed(3)}` : `~$${n.toFixed(2)}`;
+}
 
 let raw = '';
+process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => (raw += chunk));
 process.stdin.on('end', () => {
   let data = {};
-  try { data = JSON.parse(raw || '{}'); } catch {}
+  try { data = raw.trim() ? JSON.parse(raw) : {}; } catch {}
+
+  const themeId = resolveActiveTheme();
+  const cfg = THEMES[themeId] || THEMES['trippy-aurora'];
 
   const cwdFull = data.cwd || data.workspace?.current_dir || process.cwd();
-  const home = process.env.USERPROFILE || process.env.HOME || '';
-  const cwd = home && cwdFull.startsWith(home) ? '~' + cwdFull.slice(home.length) : cwdFull;
-
-  const getGitBranch = (dir) => {
-    try {
-      let cur = dir;
-      for (let i = 0; i < 6; i++) {
-        const headPath = path.join(cur, '.git', 'HEAD');
-        if (fs.existsSync(headPath)) {
-          const head = fs.readFileSync(headPath, 'utf8').trim();
-          return head.startsWith('ref: refs/heads/') ? head.slice(16) : head.slice(0, 7);
-        }
-        const parent = path.dirname(cur);
-        if (parent === cur) break;
-        cur = parent;
-      }
-    } catch {}
-    return '';
-  };
-
+  const folder = path.basename(cwdFull) || cwdFull;
   const branch = getGitBranch(cwdFull);
-  const pct = Math.min(100, Math.max(0, Math.round(data.context_window?.used_percentage ?? 0)));
-  const model = data.model?.display_name || data.model?.id || 'Antigravity';
 
-  const durMs = data.cost?.total_duration_ms;
-  let durStr = '';
-  if (typeof durMs === 'number' && durMs >= 0) {
-    const mins = Math.floor(durMs / 60000);
-    const secs = Math.floor((durMs % 60000) / 1000);
-    durStr = mins >= 60 ? `${Math.floor(mins / 60)}h${mins % 60}m` : `${mins}m${String(secs).padStart(2, '0')}s`;
-  }
+  const ctx = data.context_window || data.usage?.context || {};
+  let pct = Number(ctx.used_percentage ?? ctx.percent);
+  if (!Number.isFinite(pct)) pct = 0;
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
 
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const modelRaw = (data.model && (data.model.display_name || data.model.id)) || (typeof data.model === 'string' ? data.model : 'AI');
+  const model = prettyModel(modelRaw);
+
+  const fiveHourPct = extractFiveHourPct(data);
+  const usdStr = extractUsd(data);
 
   const sampleRgb = (t) => {
     const stops = cfg.stops;
@@ -120,59 +235,61 @@ process.stdin.on('end', () => {
     ];
   };
 
-  const fgRgb = ([r, g, b]) => `\x1b[38;2;${r};${g};${b}m`;
-  const bgRgb = ([r, g, b]) => `\x1b[48;2;${r};${g};${b}m`;
+  const fg = (t) => {
+    const [r, g, b] = sampleRgb(t);
+    return `\x1b[38;2;${r};${g};${b}m`;
+  };
   const reset = '\x1b[0m';
-  const dim = '\x1b[38;2;92;104;122m';
-  const basePhase = (Date.now() / 5500) % 1;
+  const dim = '\x1b[38;2;96;104;128m';
+  const base = (Date.now() / 5500) % 1;
 
-  const gradText = (str, phaseOffset, bg) => {
-    let out = '';
-    const chars = [...str];
-    for (let i = 0; i < chars.length; i++) {
-      out += `${bg}${fgRgb(sampleRgb(basePhase + phaseOffset + i * 0.032))}${chars[i]}`;
-    }
-    return out;
-  };
+  const box = (content, phase) => `${fg(phase)}\u27E6${content}${fg(phase + 0.14)}\u27E7${reset}`;
 
-  const pill = (icon, content, phaseOffset, rawContent = false) => {
-    const tint = sampleRgb(basePhase + phaseOffset);
-    const bgCol = [Math.round(tint[0] * 0.18), Math.round(tint[1] * 0.18), Math.round(tint[2] * 0.18)];
-    const bg = bgRgb(bgCol);
-    const capFg = fgRgb(bgCol);
-    const body = rawContent ? content : gradText(content, phaseOffset + 0.06, bg);
-    return `${capFg}\uE0B6${bg}${fgRgb(tint)}${icon} ${body}${reset}${capFg}\uE0B4${reset}`;
-  };
+  // 1. Folder + Git Branch
+  const dirPart = branch
+    ? `\u{1F4C1} ${fg(base + 0.04)}${folder} \u{1F33F} ${fg(base + 0.14)}${branch}`
+    : `\u{1F4C1} ${fg(base + 0.06)}${folder}`;
+  const boxDir = box(dirPart, base);
 
-  const bookend = (seed) => {
-    let out = '';
-    for (let i = 0; i < cfg.bookendLen; i++) {
-      const ch = cfg.bookendChars[(Math.random() * cfg.bookendChars.length) | 0];
-      out += `${fgRgb(sampleRgb(basePhase + seed + i * 0.13))}${ch}`;
-    }
-    return out + reset;
-  };
+  // 2. Context Bar + Clever Theme-Specific Progressing Emoji
+  const stageIdx = pct < 5 ? 0 : pct < 50 ? 1 : pct < 90 ? 2 : 3;
+  const pool = cfg.stages[stageIdx];
+  const step = pct < 5 ? Math.floor(Date.now() / 60000) : Math.floor(pct / 5);
+  const ctxEmoji = pool[step % pool.length];
 
-  const ctxTint = sampleRgb(basePhase + 0.30);
-  const ctxBg = bgRgb([Math.round(ctxTint[0] * 0.18), Math.round(ctxTint[1] * 0.18), Math.round(ctxTint[2] * 0.18)]);
-  const totalDots = 12;
+  const totalDots = 10;
   const filled = Math.round((pct / 100) * totalDots);
-  let bar = '';
+  let dots = '';
   for (let i = 0; i < totalDots; i++) {
-    bar += i < filled
-      ? `${ctxBg}${fgRgb(sampleRgb(basePhase + 0.30 + i * 0.055))}\u25CF`
-      : `${ctxBg}${dim}\u25CB`;
+    dots += i < filled ? `${fg(base + 0.25 + i * 0.045)}\u25CF` : `${dim}\u25CB`;
   }
-  const pctStr = `${ctxBg}${fgRgb(sampleRgb(basePhase + 0.50))} ${pct}%`;
+  const boxCtx = box(`${ctxEmoji} ${dots} ${fg(base + 0.42)}${pct}%`, base + 0.24);
 
-  const parts = [
-    bookend(0.0),
-    pill(cfg.icons.dir, branch ? `${cwd} (${branch})` : cwd, 0.00),
-    pill(cfg.icons.ctx, `${bar}${pctStr}`, 0.30, true),
-    pill(cfg.icons.model, model, 0.58),
-    pill(cfg.icons.time, durStr ? `${timeStr} \u00B7 ${durStr}` : timeStr, 0.80),
-    bookend(0.5),
-  ];
+  // 3. Model
+  const boxModel = box(`\u{1F916} ${fg(base + 0.56)}${model}`, base + 0.50);
 
-  process.stdout.write(parts.join(' '));
+  // 4. 5h Rate Limit (or Clock fallback if CLI does not pass rate limits)
+  let boxTimeOrLimit;
+  if (fiveHourPct !== null) {
+    boxTimeOrLimit = box(`\u23F3 ${fg(base + 0.72)}5h ${fiveHourPct}%`, base + 0.68);
+  } else {
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    boxTimeOrLimit = box(`\u{1F552} ${fg(base + 0.72)}${hhmm}`, base + 0.68);
+  }
+
+  // 5. Session Cost (when available)
+  const boxes = [boxDir, boxCtx, boxModel, boxTimeOrLimit];
+  if (usdStr !== null) {
+    boxes.push(box(`\u{1F4B8} ${fg(base + 0.88)}${usdStr}`, base + 0.84));
+  }
+
+  // Join with animated themed sparkle separators
+  let out = boxes[0];
+  for (let i = 1; i < boxes.length; i++) {
+    const sep = cfg.seps[(i - 1) % cfg.seps.length];
+    out += ` ${fg(base + i * 0.21)}${sep}${reset} ${boxes[i]}`;
+  }
+
+  process.stdout.write(out + reset);
 });

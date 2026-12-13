@@ -174,6 +174,7 @@ namespace TrippyTerminal
                     else if (!on)
                     {
                         ThemeManager.RemoveClaudeStatusline();
+                        ThemeManager.RemoveAgyCliStatusline();
                         Console.WriteLine("Stylized status bar turned OFF.");
                     }
                     else

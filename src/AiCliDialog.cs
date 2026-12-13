@@ -8,6 +8,7 @@ namespace TrippyTerminal
     {
         private readonly ThemeInfo selectedTheme;
         private Label lblClaudeState;
+        private Label lblAgyState;
         private Label lblCodexState;
         private Label lblToast;
 
@@ -16,7 +17,7 @@ namespace TrippyTerminal
             this.selectedTheme = theme;
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "ai_cli_status_bar_setup";
-            this.ClientSize = UiTheme.Sz(640, 566);
+            this.ClientSize = UiTheme.Sz(640, 578);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -84,19 +85,40 @@ namespace TrippyTerminal
             this.Controls.Add(pClaude);
             y += 88;
 
-            // 2. Antigravity (agy)
-            Panel pAgy = UiTheme.CreateCard(20, y, 600, 68);
-            AddCardText(pAgy, "antigravity_cli  (agy)", "copies /statusline command to paste inside agy", 380);
-            Button btnAgyCopy = UiTheme.CreateButton("copy /statusline", 408, 17, 178, 34, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            // 2. Antigravity / Gemini CLI (agy) — 1-click Auto + /statusline copy
+            Panel pAgy = UiTheme.CreateCard(20, y, 600, 78);
+            AddCardText(pAgy, "antigravity / gemini_cli  (agy)", "auto-patches ~/.gemini/antigravity-cli/settings.json", 336);
+            lblAgyState = new Label();
+            lblAgyState.Location = UiTheme.Pt(14, 52);
+            lblAgyState.Size = UiTheme.Sz(330, 18);
+            lblAgyState.Font = UiTheme.Mono(7.8f);
+            pAgy.Controls.Add(lblAgyState);
+
+            Button btnAgyOn = UiTheme.CreateButton("enable_auto", 362, 22, 124, 34, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            btnAgyOn.Font = UiTheme.Mono(8.0f, FontStyle.Bold);
+            btnAgyOn.Click += delegate
+            {
+                try
+                {
+                    ThemeManager.EnableAgyCliStatuslineForTheme(selectedTheme);
+                    ThemeManager.SetStylizedStatusBarEnabled(true);
+                    RefreshStates();
+                    ShowToast("[ok] enabled live-synced status bar in agy / gemini cli!", false);
+                }
+                catch (Exception ex) { ShowToast("[err] " + ex.Message, true); }
+            };
+            pAgy.Controls.Add(btnAgyOn);
+
+            Button btnAgyCopy = UiTheme.CreateButton("copy_cmd", 494, 22, 92, 34, UiTheme.SurfaceAlt, UiTheme.TextPrimary, true);
             btnAgyCopy.Font = UiTheme.Mono(8.0f, FontStyle.Bold);
             btnAgyCopy.Click += delegate
             {
                 string slashCmd = ThemeManager.GetAgyStatuslineSlashCommand(selectedTheme);
-                CopyAndToast(slashCmd, "[ok] copied /statusline command — paste inside agy!");
+                CopyAndToast(slashCmd, "[ok] copied /statusline command!");
             };
             pAgy.Controls.Add(btnAgyCopy);
             this.Controls.Add(pAgy);
-            y += 78;
+            y += 88;
 
             // 3. Gemini CLI
             Panel pGemini = UiTheme.CreateCard(20, y, 600, 68);
@@ -197,8 +219,12 @@ namespace TrippyTerminal
         private void RefreshStates()
         {
             bool claudeOn = ThemeManager.IsClaudeStatuslineConfigured();
-            lblClaudeState.Text = claudeOn ? "[ok] status_bar active in claude" : "[--] not configured yet";
+            lblClaudeState.Text = claudeOn ? "[ok] live status_bar active in claude" : "[--] not configured yet";
             lblClaudeState.ForeColor = claudeOn ? UiTheme.LofiMint : UiTheme.TextDim;
+
+            bool agyOn = ThemeManager.IsAgyCliStatuslineConfigured();
+            lblAgyState.Text = agyOn ? "[ok] live status_bar active in agy/gemini" : "[--] not configured yet";
+            lblAgyState.ForeColor = agyOn ? UiTheme.LofiMint : UiTheme.TextDim;
 
             bool codexOn = ThemeManager.IsCodexStatusBarConfigured();
             lblCodexState.Text = codexOn ? "[ok] tui status_line active in codex" : "[--] not configured yet";
