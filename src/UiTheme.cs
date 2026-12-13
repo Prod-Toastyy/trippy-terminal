@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -136,6 +138,17 @@ namespace TrippyTerminal
 
         public static Icon CreateAppIcon()
         {
+            try
+            {
+                string exe = Assembly.GetExecutingAssembly().Location;
+                if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+                {
+                    Icon assoc = Icon.ExtractAssociatedIcon(exe);
+                    if (assoc != null) return assoc;
+                }
+            }
+            catch { }
+
             using (Bitmap bmp = new Bitmap(32, 32))
             using (Graphics g = Graphics.FromImage(bmp))
             {

@@ -21,27 +21,27 @@ cbuffer PixelShaderSettings {
 // [28..31] Symbols (:, +, =, *)
 // [32..35] Latin letters (Z, N, R, X)
 static const uint GLYPHS[36] = {
-    // 0..19: Katakana (ï½± ï½² ï½³ ï½´ ï½µ ï½¶ ï½· ï½¸ ï½¹ ï½º ï½» ï½¼ ï½½ ï½¾ ï¾€ ï¾ ï¾‚ ï¾ƒ ï¾… ï¾†)
-    G(31,  1,  6,  4,  8, 16), // ï½±
-    G( 2,  4, 12, 20,  4,  4), // ï½²
-    G( 4, 31, 17,  2,  4,  8), // ï½³
-    G(31,  4,  4,  4,  4, 31), // ï½´
-    G( 2, 31,  6, 10, 18,  6), // ï½µ
-    G( 4, 31,  5,  9, 17,  2), // ï½¶
-    G( 4, 30,  4, 31,  2,  2), // ï½·
-    G( 4, 15, 17,  2,  4,  8), // ï½¸
-    G( 8, 31, 18,  2,  4,  8), // ï½¹
-    G(31,  1,  1,  1,  1, 31), // ï½º
-    G(10, 31, 10,  2,  4,  8), // ï½»
-    G(16,  9, 17,  2,  4, 24), // ï½¼
-    G(31,  2,  4, 10, 17,  1), // ï½½
-    G( 8, 31,  9, 10,  8, 15), // ï½¾
-    G( 4, 15, 21,  2,  4,  8), // ï¾€
-    G( 7,  4, 31,  4,  4,  8), // ï¾
-    G(21, 21,  1,  2,  4,  8), // ï¾‚
-    G(14,  0, 31,  4,  4,  8), // ï¾ƒ
-    G( 4, 31,  4,  4,  8, 16), // ï¾…
-    G( 0, 14,  0,  0, 31,  0), // ï¾†
+    // 0..19: Katakana (Ã¯Â½Â± Ã¯Â½Â² Ã¯Â½Â³ Ã¯Â½Â´ Ã¯Â½Âµ Ã¯Â½Â¶ Ã¯Â½Â· Ã¯Â½Â¸ Ã¯Â½Â¹ Ã¯Â½Âº Ã¯Â½Â» Ã¯Â½Â¼ Ã¯Â½Â½ Ã¯Â½Â¾ Ã¯Â¾â‚¬ Ã¯Â¾Â Ã¯Â¾â€š Ã¯Â¾Æ’ Ã¯Â¾â€¦ Ã¯Â¾â€ )
+    G(31,  1,  6,  4,  8, 16), // Ã¯Â½Â±
+    G( 2,  4, 12, 20,  4,  4), // Ã¯Â½Â²
+    G( 4, 31, 17,  2,  4,  8), // Ã¯Â½Â³
+    G(31,  4,  4,  4,  4, 31), // Ã¯Â½Â´
+    G( 2, 31,  6, 10, 18,  6), // Ã¯Â½Âµ
+    G( 4, 31,  5,  9, 17,  2), // Ã¯Â½Â¶
+    G( 4, 30,  4, 31,  2,  2), // Ã¯Â½Â·
+    G( 4, 15, 17,  2,  4,  8), // Ã¯Â½Â¸
+    G( 8, 31, 18,  2,  4,  8), // Ã¯Â½Â¹
+    G(31,  1,  1,  1,  1, 31), // Ã¯Â½Âº
+    G(10, 31, 10,  2,  4,  8), // Ã¯Â½Â»
+    G(16,  9, 17,  2,  4, 24), // Ã¯Â½Â¼
+    G(31,  2,  4, 10, 17,  1), // Ã¯Â½Â½
+    G( 8, 31,  9, 10,  8, 15), // Ã¯Â½Â¾
+    G( 4, 15, 21,  2,  4,  8), // Ã¯Â¾â‚¬
+    G( 7,  4, 31,  4,  4,  8), // Ã¯Â¾Â
+    G(21, 21,  1,  2,  4,  8), // Ã¯Â¾â€š
+    G(14,  0, 31,  4,  4,  8), // Ã¯Â¾Æ’
+    G( 4, 31,  4,  4,  8, 16), // Ã¯Â¾â€¦
+    G( 0, 14,  0,  0, 31,  0), // Ã¯Â¾â€ 
     // 20..27: Numbers (0, 1, 2, 3, 5, 7, 8, 9)
     G(14, 19, 21, 25, 17, 14), // 0
     G( 4, 12,  4,  4,  4, 14), // 1
@@ -175,57 +175,78 @@ float3 auroraBorealis(float2 uv, float t) {
     return col * heightFade;
 }
 
-float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+// Returns float3 final composited color:
+//   Mode 0: Off (pure shader)
+//   Mode 1: Crisp dark drop-shadow behind each letter (no boxes)
+//   Mode 2: Solid black rounded rectangles (no outline)
+//   Mode 3: Solid black rounded rectangles + crisp theme-matched outline
+//   Mode 4: Solid black rounded rectangles + crisp pure white outline
+float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, float3 themeOutline, out float boxInside) {
     scene *= TRIPPY_BG_INTENSITY;
-#if TRIPPY_TEXT_MODE == 1
-    // Crisp dark text outline / drop shadow right behind every glyph
+    boxInside = 0.0;
+
+#if TRIPPY_TEXT_MODE == 0
+    return baseColor + scene * bgMask;
+#elif TRIPPY_TEXT_MODE == 1
     float2 px = max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
     float shadow = 0.0;
     float2 offs[5] = {
-        float2(-1.3, 0.0), float2(1.3, 0.0), float2(0.0, -1.3),
-        float2(0.0, 1.3), float2(-1.6, -1.6)
+        float2(-1.4, 0.0), float2(1.4, 0.0), float2(0.0, -1.4),
+        float2(0.0, 1.4), float2(-1.8, -1.8)
     };
     [unroll]
     for (int i = 0; i < 5; i++) {
         float3 s = shaderTexture.Sample(samplerState, uv + offs[i] * px).rgb;
         float dBg = length(s - Background.rgb);
         float sl = dot(s, float3(0.299, 0.587, 0.114));
-        shadow = max(shadow, smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11)));
+        shadow = max(shadow, smoothstep(0.07, 0.19, max(dBg * 0.85, sl - 0.11)));
     }
-    return scene * (1.0 - shadow * 0.92);
-#elif TRIPPY_TEXT_MODE >= 2
-    // 21-tap rounded dilation kernel around text & chat message blocks
-    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
-    float m = 0.0;
+    float3 darkBg = lerp(baseColor + scene * bgMask, float3(0.01, 0.01, 0.015), shadow * bgMask * 0.94);
+    boxInside = shadow * 0.7;
+    return darkBg;
+#else
+    // Smooth rounded-rectangle coverage around text rows & chat blocks
+    float2 stepPx = float2(3.2, 3.2) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float cover = 0.0;
     [unroll]
     for (int iy = -2; iy <= 2; iy++) {
         [unroll]
-        for (int ix = -2; ix <= 2; ix++) {
-            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+        for (int ix = -4; ix <= 4; ix++) {
+            // Rounded corners: skip outermost diagonal corners
+            if (!((abs(ix) == 4 && abs(iy) == 2) || (abs(ix) == 3 && abs(iy) == 2))) {
                 float2 off = float2((float)ix, (float)iy);
                 float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
                 float dBg = length(s - Background.rgb);
                 float sl = dot(s, float3(0.299, 0.587, 0.114));
-                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
-                float w = saturate(1.0 - length(off * 0.48) * 0.92);
-                m = max(m, hit * w);
+                float hit = smoothstep(0.07, 0.19, max(dBg * 0.85, sl - 0.11));
+                // Flat rectangular interior with crisp rounded corners
+                float2 q = max(abs(off) - float2(2.6, 1.0), 0.0);
+                float d = length(q) / 1.45;
+                float w = saturate(1.0 - smoothstep(0.35, 1.05, d));
+                cover = max(cover, hit * w);
             }
         }
     }
-    float boxFill = smoothstep(0.16, 0.46, m);
-    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
-#if TRIPPY_TEXT_MODE == 2
-    // Soft Dim Halo (no border)
-    return scene * lerp(1.0, 0.20, boxFill);
-#elif TRIPPY_TEXT_MODE == 3
-    // Frosted Glass Boxes + glowing themed rim
-    return scene * lerp(1.0, 0.14, boxFill) + borderCol * boxBorder * 0.50;
-#else
-    // High-Contrast Reading Cards (deep dark card + crisp rim)
-    return scene * lerp(1.0, 0.03, boxFill) + borderCol * boxBorder * 0.68;
+
+    float fill = smoothstep(0.34, 0.52, cover);
+    float rim  = smoothstep(0.14, 0.28, cover) * (1.0 - smoothstep(0.36, 0.50, cover));
+    boxInside  = fill;
+
+    // Outside box: full vibrant shader; inside box: pure crisp black behind text!
+    float3 outsideCol = baseColor + scene * bgMask;
+    float3 blackCard  = float3(0.018, 0.018, 0.025);
+    float3 col = lerp(outsideCol, blackCard, fill * bgMask * 0.96);
+
+#if TRIPPY_TEXT_MODE == 3
+    // Crisp theme-tinted outline (blended slightly toward white for clean definition)
+    float3 crispRim = lerp(themeOutline, float3(0.95, 0.96, 1.0), 0.35);
+    col = lerp(col, crispRim, rim * bgMask * 0.90);
+#elif TRIPPY_TEXT_MODE == 4
+    // Pure crisp white outline
+    col = lerp(col, float3(0.92, 0.94, 0.98), rim * bgMask * 0.90);
 #endif
-#else
-    return scene;
+
+    return col;
 #endif
 }
 
@@ -252,9 +273,8 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
 
     float3 scene = sky + aurora + farCol + nearCol + headCol;
     float3 boxRim = lerp(float3(0.08, 0.95, 0.44), float3(0.10, 0.85, 0.82), 0.5 + 0.5 * sin(uv.x * 5.0 - Time * 1.2));
-    scene = applyTextBox(scene, uv, boxRim);
-
-    color += scene * bgMask;
+    float _boxIn = 0.0;
+    color = applyTextBox(color, scene, bgMask, uv, boxRim, _boxIn);
 
     // Phosphor green bloom
     float2 px = 1.5 / max(Resolution, float2(1.0, 1.0));
@@ -264,7 +284,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
         shaderTexture.Sample(samplerState, uv + float2(0.0, px.y)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(0.0, px.y)).rgb
     ) * 0.25;
-    color += blur * 0.20 * TRIPPY_BLOOM_STRENGTH;
+    color += blur * 0.20 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
 
     // Subtle CRT scanlines
     float scanline = 0.95 + 0.05 * sin(uv.y * Resolution.y * 1.5);

@@ -16,12 +16,15 @@ if (-not (Test-Path $OutDir)) {
 $appExe = Join-Path $OutDir "trippy-terminal.exe"
 $setupExe = Join-Path $OutDir "trippy-terminal-setup.exe"
 
-# 1. Build standalone trippy-terminal.exe (with all shaders & statuslines embedded)
+$icoPath = "$PSScriptRoot\assets\trippy-terminal.ico"
+
+# 1. Build standalone trippy-terminal.exe (with all shaders, statuslines & Win32 .ico embedded)
 $appArgs = @(
     "/nologo",
     "/target:winexe",
     "/optimize+",
     "/platform:anycpu",
+    "/win32icon:$icoPath",
     "/out:$appExe",
     "/r:System.dll",
     "/r:System.Core.dll",
@@ -58,12 +61,13 @@ if ($LASTEXITCODE -ne 0) {
 $appKb = [Math]::Round((Get-Item $appExe).Length / 1KB, 1)
 Write-Host "Built $appExe ($appKb KB)" -ForegroundColor Green
 
-# 2. Build standalone GUI installer trippy-terminal-setup.exe (embeds trippy-terminal.exe!)
+# 2. Build standalone GUI installer trippy-terminal-setup.exe (embeds trippy-terminal.exe & Win32 .ico!)
 $setupArgs = @(
     "/nologo",
     "/target:winexe",
     "/optimize+",
     "/platform:anycpu",
+    "/win32icon:$icoPath",
     "/out:$setupExe",
     "/r:System.dll",
     "/r:System.Core.dll",

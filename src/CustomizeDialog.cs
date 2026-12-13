@@ -23,15 +23,15 @@ namespace TrippyTerminal
         private Button btnCheckNow;
         private Label lblFeedback;
 
-        private static readonly string[] ModeIds = new string[] { "auto", "off", "shadow", "halo", "glass", "cards" };
+        private static readonly string[] ModeIds = new string[] { "auto", "glass", "cards", "halo", "shadow", "off" };
         private static readonly string[] ModeLabels = new string[]
         {
-            "auto   :: intense themes only (clean on aurora & snow)",
-            "off    :: pure unfiltered shader",
-            "shadow :: crisp dark drop-shadow behind each glyph",
-            "halo   :: soft dark veil behind text (no border)",
-            "glass  :: frosted glass boxes + glowing theme rim",
-            "cards  :: high-contrast dark reading cards"
+            "auto   :: black rounded boxes + theme outline (off on aurora & snow)",
+            "theme  :: black rounded boxes + theme-colored outline (all themes)",
+            "white  :: black rounded boxes + crisp white outline (all themes)",
+            "clean  :: solid black rounded boxes (no outline)",
+            "shadow :: crisp dark drop-shadow behind each letter (no boxes)",
+            "off    :: pure unfiltered shader"
         };
 
         public CustomizeDialog()
