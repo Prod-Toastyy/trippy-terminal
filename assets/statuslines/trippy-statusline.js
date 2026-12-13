@@ -212,29 +212,31 @@ function recordKeyShape(data) {
 
 function parsePctObj(obj) {
   if (!obj || typeof obj !== 'object') return null;
-  const usedKeys = ['used_percentage', 'percentUsed', 'percent_used', 'usedPercent', 'percentage', 'percent'];
-  for (const k of usedKeys) {
+  // Prefer remaining % (hourglass ⏳ drains from 100% -> 0%, matching Antigravity CLI & quota bars)
+  const remFracKeys = ['remaining_fraction', 'remainingFraction'];
+  for (const k of remFracKeys) {
     if (obj[k] !== undefined && obj[k] !== null) {
       const n = Number(obj[k]);
-      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
-    }
-  }
-  const fracKeys = ['utilization', 'used_fraction', 'usedFraction'];
-  for (const k of fracKeys) {
-    if (obj[k] !== undefined && obj[k] !== null) {
-      const n = Number(obj[k]);
-      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(n <= 1 ? n * 100 : n)));
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round((n <= 1 ? n : n / 100) * 100)));
     }
   }
   const remPctKeys = ['remaining_percentage', 'percentRemaining', 'remainingPercent'];
   for (const k of remPctKeys) {
     if (obj[k] !== undefined && obj[k] !== null) {
       const n = Number(obj[k]);
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
+    }
+  }
+  // Convert used % / utilization (e.g. Claude Code rate_limits.five_hour.used_percentage) to remaining %
+  const usedKeys = ['used_percentage', 'percentUsed', 'percent_used', 'usedPercent', 'percentage', 'percent'];
+  for (const k of usedKeys) {
+    if (obj[k] !== undefined && obj[k] !== null) {
+      const n = Number(obj[k]);
       if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(100 - n)));
     }
   }
-  const remFracKeys = ['remaining_fraction', 'remainingFraction'];
-  for (const k of remFracKeys) {
+  const fracKeys = ['utilization', 'used_fraction', 'usedFraction'];
+  for (const k of fracKeys) {
     if (obj[k] !== undefined && obj[k] !== null) {
       const n = Number(obj[k]);
       if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round((1 - (n <= 1 ? n : n / 100)) * 100)));
@@ -255,6 +257,29 @@ function parseResetSec(val) {
 }
 
 function extractRateLimit(data) {
+  // 1. Antigravity / Gemini CLI quota buckets:
+  //    quota["gemini-5h"], quota["3p-5h"], quota["gemini-weekly"], quota["3p-weekly"]
+  if (data.quota && typeof data.quota === 'object') {
+    const modelStr = String((data.model && (data.model.id || data.model.display_name)) || data.model || '').toLowerCase();
+    const isGemini = modelStr.includes('gemini');
+    const bucketOrder = isGemini
+      ? [['gemini-5h', '5h'], ['3p-5h', '5h'], ['gemini-weekly', '7d'], ['3p-weekly', '7d']]
+      : [['3p-5h', '5h'], ['gemini-5h', '5h'], ['3p-weekly', '7d'], ['gemini-weekly', '7d']];
+    for (const [key, label] of bucketOrder) {
+      const bucket = data.quota[key];
+      if (!bucket || typeof bucket !== 'object' || bucket.disabled === true) continue;
+      const p = parsePctObj(bucket);
+      if (p !== null) {
+        let resetsAt = parseResetSec(bucket.reset_time ?? bucket.resets_at ?? bucket.resetsAt);
+        if (!resetsAt && Number.isFinite(Number(bucket.reset_in_seconds)) && Number(bucket.reset_in_seconds) > 0) {
+          resetsAt = Math.floor(Date.now() / 1000) + Math.round(Number(bucket.reset_in_seconds));
+        }
+        return { label, pct: p, resetsAt };
+      }
+    }
+  }
+
+  // 2. Claude Code & other CLI rate_limits objects/arrays
   const sources = [
     data.rate_limits, data.rateLimits,
     data.usage?.rate_limits, data.usage?.rateLimits,
@@ -265,21 +290,21 @@ function extractRateLimit(data) {
     if (Array.isArray(rl)) {
       const fh = rl.find(r => r && /^(five_hour|5h|fiveHour)$/i.test(String(r.kind || r.window || r.name || '')));
       const p = parsePctObj(fh);
-      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt) };
+      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt ?? fh.reset_time) };
       const sd = rl.find(r => r && /^(seven_day|7d|sevenDay)$/i.test(String(r.kind || r.window || r.name || '')));
       const ps = parsePctObj(sd);
-      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt) };
+      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt ?? sd.reset_time) };
     } else if (typeof rl === 'object') {
       const fh = rl.five_hour || rl['5h'] || rl.fiveHour;
       const p = parsePctObj(fh);
-      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt) };
+      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt ?? fh.reset_time) };
       const sd = rl.seven_day || rl['7d'] || rl.sevenDay;
       const ps = parsePctObj(sd);
-      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt) };
+      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt ?? sd.reset_time) };
     }
   }
 
-  // Direct quota / five_hour objects
+  // 3. Direct quota / five_hour objects
   const directFh = parsePctObj(data.five_hour || data.quota?.five_hour);
   if (directFh !== null) return { label: '5h', pct: directFh, resetsAt: null };
   const directQuota = parsePctObj(data.quota);
@@ -287,7 +312,7 @@ function extractRateLimit(data) {
 
   const directNum = data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage;
   if (directNum !== undefined && directNum !== null && Number.isFinite(Number(directNum))) {
-    return { label: '5h', pct: Math.max(0, Math.min(100, Math.round(Number(directNum)))), resetsAt: null };
+    return { label: '5h', pct: Math.max(0, Math.min(100, Math.round(100 - Number(directNum)))), resetsAt: null };
   }
   return null;
 }
