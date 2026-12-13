@@ -16,15 +16,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build trippy-terminal.exe
+      - name: Build Trippy Terminal & Setup Installer
         shell: pwsh
-        run: .\build.ps1 -OutPath .\dist\trippy-terminal.exe
+        run: .\build.ps1 -OutDir .\dist
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist/trippy-terminal-setup.exe
             dist/trippy-terminal.exe
             install.ps1
           generate_release_notes: true

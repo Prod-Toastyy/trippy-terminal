@@ -1,5 +1,5 @@
 param(
-    [string]$OutPath = "$PSScriptRoot\dist\trippy-terminal.exe"
+    [string]$OutDir = "$PSScriptRoot\dist"
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,44 +9,70 @@ if (-not (Test-Path $csc)) {
     throw "Could not find .NET Framework C# compiler at $csc"
 }
 
-$outDir = Split-Path $OutPath -Parent
-if ($outDir -and -not (Test-Path $outDir)) {
-    New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+if (-not (Test-Path $OutDir)) {
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 }
 
-$argsList = @(
+$appExe = Join-Path $OutDir "trippy-terminal.exe"
+$setupExe = Join-Path $OutDir "trippy-terminal-setup.exe"
+
+# 1. Build standalone trippy-terminal.exe (with all shaders & statuslines embedded)
+$appArgs = @(
     "/nologo",
     "/target:winexe",
     "/optimize+",
     "/platform:anycpu",
-    "/out:$OutPath",
+    "/out:$appExe",
     "/r:System.dll",
     "/r:System.Core.dll",
     "/r:System.Drawing.dll",
     "/r:System.Windows.Forms.dll",
-    "/r:System.Web.Extensions.dll"
+    "/r:System.Web.Extensions.dll",
+    "/r:System.IO.Compression.FileSystem.dll"
 )
 
-# Auto-embed every shader and statusline asset into the single .exe
 Get-ChildItem "$PSScriptRoot\assets\shaders\*.hlsl" | Sort-Object Name | ForEach-Object {
-    $argsList += "/resource:$($_.FullName),$($_.Name)"
+    $appArgs += "/resource:$($_.FullName),$($_.Name)"
 }
 Get-ChildItem "$PSScriptRoot\assets\statuslines\*.js" | Sort-Object Name | ForEach-Object {
-    $argsList += "/resource:$($_.FullName),$($_.Name)"
+    $appArgs += "/resource:$($_.FullName),$($_.Name)"
 }
 
-$argsList += @(
+$appArgs += @(
     "$PSScriptRoot\src\JsonHelper.cs",
     "$PSScriptRoot\src\ThemeManager.cs",
     "$PSScriptRoot\src\MainForm.cs",
     "$PSScriptRoot\src\Program.cs"
 )
 
-Write-Host "Building $OutPath..." -ForegroundColor Cyan
-& $csc @argsList
+Write-Host "Building $appExe..." -ForegroundColor Cyan
+& $csc @appArgs
 if ($LASTEXITCODE -ne 0) {
-    throw "Build failed with exit code $LASTEXITCODE"
+    throw "App build failed with exit code $LASTEXITCODE"
 }
+$appKb = [Math]::Round((Get-Item $appExe).Length / 1KB, 1)
+Write-Host "Built $appExe ($appKb KB)" -ForegroundColor Green
 
-$sizeKb = [Math]::Round((Get-Item $OutPath).Length / 1KB, 1)
-Write-Host "Built $OutPath ($sizeKb KB)" -ForegroundColor Green
+# 2. Build standalone GUI installer trippy-terminal-setup.exe (embeds trippy-terminal.exe!)
+$setupArgs = @(
+    "/nologo",
+    "/target:winexe",
+    "/optimize+",
+    "/platform:anycpu",
+    "/out:$setupExe",
+    "/r:System.dll",
+    "/r:System.Core.dll",
+    "/r:System.Drawing.dll",
+    "/r:System.Windows.Forms.dll",
+    "/r:System.IO.Compression.FileSystem.dll",
+    "/resource:$appExe,trippy-terminal.exe",
+    "$PSScriptRoot\src\SetupForm.cs"
+)
+
+Write-Host "Building $setupExe..." -ForegroundColor Cyan
+& $csc @setupArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "Installer build failed with exit code $LASTEXITCODE"
+}
+$setupKb = [Math]::Round((Get-Item $setupExe).Length / 1KB, 1)
+Write-Host "Built $setupExe ($setupKb KB)" -ForegroundColor Green

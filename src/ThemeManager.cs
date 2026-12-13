@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Text;
 using System.IO;
+using System.IO.Compression;
+using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace TrippyTerminal
 {
@@ -13,6 +18,7 @@ namespace TrippyTerminal
         public string Id;
         public string[] Aliases;
         public string DisplayName;
+        public string Author;
         public string Description;
         public string ShaderFileName;
         public string ShaderResourceName;
@@ -36,8 +42,15 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AssetsVersion = "2.0.0";
+        public const string AppVersion = "2.1.0";
+        public const string AssetsVersion = "2.1.0";
+        public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
+        public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
+
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+        private static extern int AddFontResourceW(string lpszFilename);
 
         public static string UserProfileDir
         {
@@ -62,6 +75,82 @@ namespace TrippyTerminal
         public static string StateFilePath
         {
             get { return Path.Combine(AppStateDir, "state.json"); }
+        }
+
+        public static bool IsNerdFontInstalled()
+        {
+            try
+            {
+                string localFonts = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Fonts");
+                if (Directory.Exists(localFonts) && Directory.GetFiles(localFonts, "JetBrainsMono*NerdFont*.ttf").Length > 0)
+                {
+                    return true;
+                }
+                string sysFonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                if (Directory.Exists(sysFonts) && Directory.GetFiles(sysFonts, "JetBrainsMono*NerdFont*.ttf").Length > 0)
+                {
+                    return true;
+                }
+                using (InstalledFontCollection ifc = new InstalledFontCollection())
+                {
+                    foreach (FontFamily ff in ifc.Families)
+                    {
+                        if (ff.Name.IndexOf("JetBrainsMono", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            ff.Name.IndexOf("Nerd", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public static void InstallJetBrainsMonoNerdFont(Action<string> reportProgress)
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+            string fontDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Fonts");
+            Directory.CreateDirectory(fontDir);
+
+            string tempZip = Path.Combine(Path.GetTempPath(), "JetBrainsMonoNF-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".zip");
+            string tempExtract = Path.Combine(Path.GetTempPath(), "JetBrainsMonoNF-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+
+            try
+            {
+                if (reportProgress != null) reportProgress("Downloading JetBrainsMono Nerd Font...");
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Headers.Add("User-Agent", "TrippyTerminal/" + AppVersion);
+                    wc.DownloadFile("https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip", tempZip);
+                }
+
+                if (reportProgress != null) reportProgress("Extracting font files...");
+                ZipFile.ExtractToDirectory(tempZip, tempExtract);
+
+                if (reportProgress != null) reportProgress("Registering JetBrainsMono Nerd Font...");
+                string[] ttfs = Directory.GetFiles(tempExtract, "*.ttf", SearchOption.AllDirectories);
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"))
+                {
+                    foreach (string ttf in ttfs)
+                    {
+                        string fileName = Path.GetFileName(ttf);
+                        string dest = Path.Combine(fontDir, fileName);
+                        File.Copy(ttf, dest, true);
+                        string baseName = Path.GetFileNameWithoutExtension(ttf);
+                        if (key != null)
+                        {
+                            key.SetValue(baseName + " (TrueType)", dest, RegistryValueKind.String);
+                        }
+                        try { AddFontResourceW(dest); } catch { }
+                    }
+                }
+            }
+            finally
+            {
+                try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+                try { if (Directory.Exists(tempExtract)) Directory.Delete(tempExtract, true); } catch { }
+            }
         }
 
         public static string FindWindowsTerminalSettingsPath()
@@ -95,7 +184,7 @@ namespace TrippyTerminal
         }
 
         private static ThemeInfo MakeTheme(
-            string id, string[] aliases, string displayName, string description,
+            string id, string[] aliases, string displayName, string author, string description,
             string shaderFile, string statusFile, string statusArgs,
             string bgHex, string padding, string promptStyle,
             Color c1, Color c2, Color c3, Color accent)
@@ -104,6 +193,7 @@ namespace TrippyTerminal
             t.Id = id;
             t.Aliases = aliases;
             t.DisplayName = displayName;
+            t.Author = author;
             t.Description = description;
             t.ShaderFileName = shaderFile;
             t.ShaderResourceName = shaderFile;
@@ -128,7 +218,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "matrix-aurora",
                 new string[] { "matrix", "katakana", "neo", "matrix-aurora" },
-                "Matrix Aurora",
+                "Matrix Aurora", "toastyy",
                 "Mirrored half-width Katakana + digits/symbols/Latin rain + Aurora Borealis",
                 "matrix-aurora.hlsl", "trippy-statusline.js", "matrix-aurora",
                 "#040C0A", "4", "matrix-aurora",
@@ -138,7 +228,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "winter-campfire",
                 new string[] { "winter", "campfire", "fire", "christmas", "holiday" },
-                "Winter Campfire",
+                "Winter Campfire", "toastyy",
                 "Detailed 6-point crystal snowflakes + snowy pines + campfire + red/green UI",
                 "winter-campfire.hlsl", "agy-winter-campfire.js", null,
                 "#0A101D", "6", "winter",
@@ -148,7 +238,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "pixel-snow",
                 new string[] { "snow", "pixel", "pixelsnow", "pixel-snow" },
-                "Pixel Snow",
+                "Pixel Snow", "toastyy",
                 "Detailed 8-bit crystal snowflake sprites + starlight + glittery snow bar",
                 "pixel-snow.hlsl", "tokyo-trippy-statusline.js", null,
                 "#070B18", "4", "pixel-snow",
@@ -158,7 +248,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "trippy-aurora",
                 new string[] { "trippy", "aurora", "crt", "tokyo" },
-                "Trippy Aurora",
+                "Trippy Aurora", "toastyy",
                 "Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow bar",
                 "crt-chromatic.hlsl", "agy-tokyo-trippy.js", null,
                 "#13141F", "4", "trippy",
@@ -168,7 +258,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "midnight-fireworks",
                 new string[] { "fireworks", "fw", "sparks", "midnight-fireworks" },
-                "Midnight Fireworks",
+                "Midnight Fireworks", "toastyy",
                 "Launching rockets bursting into radial sparkling fireworks & glitter trails",
                 "midnight-fireworks.hlsl", "trippy-statusline.js", "midnight-fireworks",
                 "#080A18", "4", "midnight-fireworks",
@@ -178,7 +268,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "liquid-gold",
                 new string[] { "gold", "24k", "luxury", "liquid-gold" },
-                "Liquid Gold",
+                "Liquid Gold", "toastyy",
                 "Molten 24k metallic gold caustics over obsidian velvet + floating gold dust",
                 "liquid-gold.hlsl", "trippy-statusline.js", "liquid-gold",
                 "#0C0A06", "5", "liquid-gold",
@@ -188,7 +278,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "rgb-hyperdrive",
                 new string[] { "rgb", "rainbow", "hyperdrive", "warp" },
-                "RGB Hyperdrive",
+                "RGB Hyperdrive", "toastyy",
                 "Full-spectrum swirling RGB plasma + hyperspace warp starfield + prism glow",
                 "rgb-hyperdrive.hlsl", "trippy-statusline.js", "rgb-hyperdrive",
                 "#0B0B14", "5", "rgb-hyperdrive",
@@ -198,7 +288,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "sakura-pink",
                 new string[] { "pink", "sakura", "rose", "blossom" },
-                "Sakura Pink Neon",
+                "Sakura Pink Neon", "toastyy",
                 "Hot-pink & rose twilight glow + tumbling cherry blossom petals + bokeh",
                 "sakura-pink.hlsl", "trippy-statusline.js", "sakura-pink",
                 "#180814", "5", "sakura-pink",
@@ -208,7 +298,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "purple-ocean",
                 new string[] { "purple", "ocean", "waves", "violet", "water" },
-                "Purple Ocean Waves",
+                "Purple Ocean Waves", "toastyy",
                 "Royal violet sky & lavender moon over 5 animated rolling purple ocean waves",
                 "purple-ocean.hlsl", "trippy-statusline.js", "purple-ocean",
                 "#0D061A", "4", "purple-ocean",
@@ -218,7 +308,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "cyber-synthwave",
                 new string[] { "synthwave", "cyber", "outrun", "vapor", "grid" },
-                "Cyber Synthwave",
+                "Cyber Synthwave", "toastyy",
                 "Outrun segmented retro sunset + scrolling 3D neon laser grid + scanlines",
                 "cyber-synthwave.hlsl", "trippy-statusline.js", "cyber-synthwave",
                 "#0E051A", "4", "cyber-synthwave",
@@ -228,7 +318,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "volcanic-lava",
                 new string[] { "lava", "magma", "volcano", "obsidian" },
-                "Volcanic Magma",
+                "Volcanic Magma", "toastyy",
                 "Cracked obsidian basalt crust with glowing molten lava fissures & embers",
                 "volcanic-lava.hlsl", "trippy-statusline.js", "volcanic-lava",
                 "#110806", "4", "volcanic-lava",
@@ -238,7 +328,7 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "cosmic-blackhole",
                 new string[] { "blackhole", "space", "cosmic", "gargantua", "nebula" },
-                "Cosmic Black Hole",
+                "Cosmic Black Hole", "toastyy",
                 "Gargantua swirling relativistic accretion disk + lensed starfield & nebula",
                 "cosmic-blackhole.hlsl", "trippy-statusline.js", "cosmic-blackhole",
                 "#050610", "4", "cosmic-blackhole",
@@ -269,6 +359,7 @@ namespace TrippyTerminal
                     custom.Id = baseName.ToLowerInvariant();
                     custom.Aliases = new string[] { baseName.ToLowerInvariant(), fileName.ToLowerInvariant() };
                     custom.DisplayName = FormatNiceName(baseName) + " (Custom)";
+                    custom.Author = DetectCustomAuthor(file);
                     custom.Description = "Custom HLSL shader from ~/.terminal-shaders/" + fileName;
                     custom.ShaderFileName = fileName;
                     custom.ShaderResourceName = null;
@@ -288,6 +379,26 @@ namespace TrippyTerminal
             }
 
             return list;
+        }
+
+        private static string DetectCustomAuthor(string filePath)
+        {
+            try
+            {
+                string[] lines = File.ReadAllLines(filePath);
+                int max = Math.Min(lines.Length, 6);
+                for (int i = 0; i < max; i++)
+                {
+                    Match m = Regex.Match(lines[i], @"//\s*(?:author|by)\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+                    if (m.Success)
+                    {
+                        string author = m.Groups[1].Value.Trim();
+                        if (author.Length > 0) return author;
+                    }
+                }
+            }
+            catch { }
+            return "custom";
         }
 
         private static string FormatNiceName(string slug)
@@ -337,6 +448,26 @@ namespace TrippyTerminal
             return new Dictionary<string, object>();
         }
 
+        public static bool GetStylizedStatusBarEnabled()
+        {
+            Dictionary<string, object> state = ReadState();
+            object val;
+            if (state.TryGetValue("stylizedStatusBar", out val) && val is bool)
+            {
+                return (bool)val;
+            }
+            return true;
+        }
+
+        public static void SetStylizedStatusBarEnabled(bool enabled)
+        {
+            Directory.CreateDirectory(AppStateDir);
+            Dictionary<string, object> state = ReadState();
+            state["stylizedStatusBar"] = enabled;
+            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
+        }
+
         public static string GetActiveThemeId()
         {
             Dictionary<string, object> state = ReadState();
@@ -377,12 +508,13 @@ namespace TrippyTerminal
             return "default";
         }
 
-        private static void SaveState(string themeId, string assetsVer)
+        private static void SaveState(string themeId, string assetsVer, bool? stylizedBar)
         {
             Directory.CreateDirectory(AppStateDir);
             Dictionary<string, object> state = ReadState();
             state["activeTheme"] = themeId;
             if (!string.IsNullOrEmpty(assetsVer)) state["assetsVersion"] = assetsVer;
+            if (stylizedBar.HasValue) state["stylizedStatusBar"] = stylizedBar.Value;
             state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
@@ -430,7 +562,7 @@ namespace TrippyTerminal
 
             if (shouldOverwrite)
             {
-                SaveState(GetActiveThemeId(), AssetsVersion);
+                SaveState(GetActiveThemeId(), AssetsVersion, null);
             }
         }
 
@@ -448,7 +580,7 @@ namespace TrippyTerminal
             }
         }
 
-        public static string ApplyTheme(ThemeInfo theme, bool applyWt, bool applyPrompt, bool applyStatusline)
+        public static string ApplyTheme(ThemeInfo theme, bool applyWt, bool applyPrompt, bool enableStylizedBar)
         {
             if (theme == null) throw new ArgumentNullException("theme");
 
@@ -470,7 +602,7 @@ namespace TrippyTerminal
                 }
             }
 
-            if (applyStatusline && !string.IsNullOrEmpty(theme.StatuslineFileName))
+            if (enableStylizedBar && !string.IsNullOrEmpty(theme.StatuslineFileName))
             {
                 string statusPath = Path.Combine(ClaudeDir, theme.StatuslineFileName).Replace('\\', '/');
                 string cmd = "node " + statusPath;
@@ -479,7 +611,12 @@ namespace TrippyTerminal
                     cmd += " " + theme.StatuslineArgs;
                 }
                 PatchClaudeStatusline(cmd);
-                notes.Add("Statusline");
+                notes.Add("Stylized Bar ON");
+            }
+            else if (!enableStylizedBar)
+            {
+                RemoveClaudeStatusline();
+                notes.Add("Stylized Bar OFF");
             }
 
             if (applyPrompt && !string.IsNullOrEmpty(theme.PromptStyle) && theme.PromptStyle != "none")
@@ -489,7 +626,7 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
-            SaveState(theme.Id, AssetsVersion);
+            SaveState(theme.Id, AssetsVersion, enableStylizedBar);
             return "Applied \"" + theme.DisplayName + "\" (" + string.Join(", ", notes.ToArray()) + ").";
         }
 
@@ -510,7 +647,7 @@ namespace TrippyTerminal
             if (resetStatusline)
             {
                 RemoveClaudeStatusline();
-                notes.Add("Statusline");
+                notes.Add("Stylized Bar OFF");
             }
 
             if (resetPrompt)
@@ -519,7 +656,7 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
-            SaveState("default", AssetsVersion);
+            SaveState("default", AssetsVersion, null);
             return "Reset to Default (" + string.Join(", ", notes.ToArray()) + ").";
         }
 
@@ -566,7 +703,7 @@ namespace TrippyTerminal
             defaults["background"] = string.IsNullOrEmpty(bgHex) ? "#13141F" : bgHex;
 
             Dictionary<string, object> font = EnsureDict(defaults, "font");
-            if (!font.ContainsKey("face")) font["face"] = "JetBrainsMono Nerd Font";
+            font["face"] = "JetBrainsMono Nerd Font";
             if (!font.ContainsKey("size")) font["size"] = 11;
 
             File.WriteAllText(wtPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
@@ -605,7 +742,7 @@ namespace TrippyTerminal
             File.WriteAllText(settingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
 
-        private static void RemoveClaudeStatusline()
+        public static void RemoveClaudeStatusline()
         {
             string settingsPath = Path.Combine(ClaudeDir, "settings.json");
             if (!File.Exists(settingsPath)) return;

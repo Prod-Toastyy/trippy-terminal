@@ -67,7 +67,7 @@ function trippy {
         return
     }
     $cmd = $ArgsList[0].ToLowerInvariant()
-    if ($cmd -in @("list", "-l", "--list", "status", "--status", "help", "-h", "--help")) {
+    if ($cmd -in @("list", "-l", "--list", "status", "--status", "help", "-h", "--help", "bar", "--bar", "statusbar")) {
         $p = Start-Process -FilePath $exe -ArgumentList $ArgsList -NoNewWindow -Wait -PassThru
         return
     }

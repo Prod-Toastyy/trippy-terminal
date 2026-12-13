@@ -50,7 +50,7 @@ namespace TrippyTerminal
                 {
                     string active = ThemeManager.GetActiveThemeId();
                     List<ThemeInfo> themes = ThemeManager.GetThemes();
-                    Console.WriteLine("Available themes (active: " + active + "):");
+                    Console.WriteLine("Available themes (active: " + active + ", stylized bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF") + "):");
                     foreach (ThemeInfo t in themes)
                     {
                         string mark = t.Id.Equals(active, StringComparison.OrdinalIgnoreCase) ? "*" : " ";
@@ -62,6 +62,38 @@ namespace TrippyTerminal
                 if (cmd == "--status" || cmd == "status")
                 {
                     Console.WriteLine("Active theme: " + ThemeManager.GetActiveThemeId());
+                    Console.WriteLine("Stylized status bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
+                    Console.WriteLine("JetBrainsMono Nerd Font: " + (ThemeManager.IsNerdFontInstalled() ? "Installed" : "Not installed"));
+                    return 0;
+                }
+
+                if (cmd == "--bar" || cmd == "bar" || cmd == "statusbar")
+                {
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Stylized status bar is currently: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
+                        Console.WriteLine("Usage: trippy bar on | off");
+                        return 0;
+                    }
+                    string mode = args[1].Trim().ToLowerInvariant();
+                    bool on = (mode == "on" || mode == "true" || mode == "1" || mode == "enable");
+                    ThemeManager.SetStylizedStatusBarEnabled(on);
+                    string activeId = ThemeManager.GetActiveThemeId();
+                    ThemeInfo activeTheme = ThemeManager.FindTheme(activeId);
+                    if (on && activeTheme != null)
+                    {
+                        ThemeManager.ApplyTheme(activeTheme, false, false, true);
+                        Console.WriteLine("Stylized status bar turned ON for \"" + activeTheme.DisplayName + "\".");
+                    }
+                    else if (!on)
+                    {
+                        ThemeManager.RemoveClaudeStatusline();
+                        Console.WriteLine("Stylized status bar turned OFF.");
+                    }
+                    else
+                    {
+                        Console.WriteLine("Stylized status bar preference saved (" + (on ? "ON" : "OFF") + ").");
+                    }
                     return 0;
                 }
 
@@ -79,7 +111,6 @@ namespace TrippyTerminal
                     return 0;
                 }
 
-                // Allow both `--apply winter` and shorthand `trippy-terminal.exe winter`
                 string query = cmd;
                 if (cmd == "--apply" || cmd == "-a" || cmd == "apply" || cmd == "use")
                 {
@@ -95,11 +126,12 @@ namespace TrippyTerminal
                 if (found == null)
                 {
                     Console.WriteLine("Unknown theme: " + query);
-                    Console.WriteLine("Run `trippy-terminal --list` to see available themes.");
+                    Console.WriteLine("Run `trippy list` to see available themes.");
                     return 1;
                 }
 
-                string applied = ThemeManager.ApplyTheme(found, true, true, true);
+                bool barEnabled = ThemeManager.GetStylizedStatusBarEnabled();
+                string applied = ThemeManager.ApplyTheme(found, true, true, barEnabled);
                 Console.WriteLine(applied);
                 return 0;
             }
@@ -112,13 +144,14 @@ namespace TrippyTerminal
 
         private static void PrintHelp()
         {
-            Console.WriteLine("Trippy Terminal - Windows Terminal Theme Switcher");
+            Console.WriteLine("Trippy Terminal v" + ThemeManager.AppVersion + " - Windows Terminal Theme Switcher");
             Console.WriteLine("Usage:");
             Console.WriteLine("  trippy-terminal                  Open the GUI");
             Console.WriteLine("  trippy-terminal --list           List installed themes");
-            Console.WriteLine("  trippy-terminal --apply <name>   Apply a theme (aurora, winter, snow, ...)");
+            Console.WriteLine("  trippy-terminal --apply <name>   Apply a theme (matrix, winter, fireworks, ...)");
+            Console.WriteLine("  trippy-terminal --bar on|off     Toggle stylized status bar on/off");
             Console.WriteLine("  trippy-terminal --default        Reset terminal, prompt, and statusline to default");
-            Console.WriteLine("  trippy-terminal --status         Show active theme");
+            Console.WriteLine("  trippy-terminal --status         Show active theme & prerequisites");
         }
     }
 }

@@ -1,0 +1,73 @@
+name: Submit a Terminal Theme
+description: Share your custom HLSL shader theme for Trippy Terminal and get credited in the app!
+title: "[Theme Submission] "
+labels: ["theme-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for submitting a theme to **Trippy Terminal**!
+        Accepted themes are bundled into the app with your credit shown right on the theme card (`by: your-name`).
+
+  - type: input
+    id: theme-name
+    attributes:
+      label: Theme Name
+      description: Short catchy name for your theme.
+      placeholder: e.g. Neon Rain, Emerald Forest, Retro Arcade
+    validations:
+      required: true
+
+  - type: input
+    id: author-credit
+    attributes:
+      label: Creator Credit Name
+      description: How you want to be credited inside Trippy Terminal (shown as `by: <name>`).
+      placeholder: e.g. your GitHub handle or nickname
+    validations:
+      required: true
+
+  - type: input
+    id: description
+    attributes:
+      label: One-Line Description
+      description: Brief summary shown on the theme preview card.
+      placeholder: e.g. Glowing neon rain falling over a cyberpunk city horizon
+    validations:
+      required: true
+
+  - type: input
+    id: bg-hex
+    attributes:
+      label: Background Color Hex
+      description: Windows Terminal background hex color that pairs best with your shader.
+      placeholder: "#0A101D"
+    validations:
+      required: false
+
+  - type: textarea
+    id: hlsl-code
+    attributes:
+      label: HLSL Pixel Shader Code (.hlsl)
+      description: Paste your Windows Terminal pixel shader code (Shader Model 4.0/5.0 compatible, masked behind text so code stays readable).
+      render: hlsl
+    validations:
+      required: true
+
+  - type: textarea
+    id: colors-notes
+    attributes:
+      label: Optional Palette / Status Bar Colors / Preview Notes
+      description: Any RGB color stops you'd like for the matching PowerShell prompt & Stylized Status Bar, or a screenshot/GIF link!
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Checklist
+      options:
+        - label: I created this shader (or have permission to share it) and allow it to be included in Trippy Terminal with credit to me.
+          required: true
+        - label: I tested that text remains readable over the background effect.
+          required: false

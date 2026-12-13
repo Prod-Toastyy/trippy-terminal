@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace TrippyTerminal
@@ -30,13 +31,16 @@ namespace TrippyTerminal
         private ComboBox themeCombo;
         private CheckBox chkWt;
         private CheckBox chkPrompt;
-        private CheckBox chkStatusline;
+        private CheckBox chkStylizedBar;
         private Button btnApply;
         private Button btnDefault;
+        private Button btnInstallFont;
+        private Label lblFontStatus;
         private Label lblStatus;
         private LinkLabel lnkFolder;
+        private LinkLabel lnkSubmit;
         private LinkLabel lnkRefresh;
-        private Timer animTimer;
+        private System.Windows.Forms.Timer animTimer;
         private float animTime;
 
         private static readonly Color BgDark = Color.FromArgb(18, 20, 30);
@@ -53,19 +57,21 @@ namespace TrippyTerminal
 
         public MainForm()
         {
-            this.Text = "Trippy Terminal v2";
-            this.ClientSize = new Size(470, 392);
+            this.Text = "Trippy Terminal";
+            this.ClientSize = new Size(480, 424);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = BgDark;
             this.ForeColor = TextPrimary;
             this.Font = new Font("Segoe UI", 9.5f);
+            this.Icon = CreateAppIcon();
 
             BuildUi();
             LoadThemes(true);
+            RefreshNerdFontBadge();
 
-            animTimer = new Timer();
+            animTimer = new System.Windows.Forms.Timer();
             animTimer.Interval = 33;
             animTimer.Tick += delegate
             {
@@ -73,6 +79,31 @@ namespace TrippyTerminal
                 if (previewPanel != null) previewPanel.Invalidate();
             };
             animTimer.Start();
+        }
+
+        public static Icon CreateAppIcon()
+        {
+            using (Bitmap bmp = new Bitmap(32, 32))
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (LinearGradientBrush bg = new LinearGradientBrush(new Rectangle(0, 0, 32, 32),
+                    Color.FromArgb(148, 45, 255), Color.FromArgb(12, 215, 232), 45f))
+                {
+                    g.FillEllipse(bg, 1, 1, 30, 30);
+                }
+                using (SolidBrush inner = new SolidBrush(Color.FromArgb(16, 18, 28)))
+                {
+                    g.FillEllipse(inner, 4, 4, 24, 24);
+                }
+                using (Pen p = new Pen(Color.FromArgb(88, 242, 198), 2.4f))
+                {
+                    g.DrawLine(p, 9, 12, 15, 16);
+                    g.DrawLine(p, 15, 16, 9, 20);
+                    g.DrawLine(p, 16, 20, 23, 20);
+                }
+                return Icon.FromHandle(bmp.GetHicon());
+            }
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -98,21 +129,42 @@ namespace TrippyTerminal
         {
             previewPanel = new PreviewPanel();
             previewPanel.Location = new Point(20, 18);
-            previewPanel.Size = new Size(430, 126);
+            previewPanel.Size = new Size(440, 128);
             previewPanel.Paint += PreviewPanel_Paint;
             this.Controls.Add(previewPanel);
 
             Label lblSelect = new Label();
             lblSelect.Text = "Terminal Theme";
             lblSelect.Location = new Point(20, 156);
-            lblSelect.Size = new Size(200, 20);
+            lblSelect.Size = new Size(140, 20);
             lblSelect.ForeColor = TextMuted;
             lblSelect.Font = new Font("Segoe UI Semibold", 9f);
             this.Controls.Add(lblSelect);
 
+            lblFontStatus = new Label();
+            lblFontStatus.Location = new Point(195, 156);
+            lblFontStatus.Size = new Size(165, 20);
+            lblFontStatus.TextAlign = ContentAlignment.MiddleRight;
+            lblFontStatus.Font = new Font("Segoe UI", 8.2f);
+            this.Controls.Add(lblFontStatus);
+
+            btnInstallFont = new Button();
+            btnInstallFont.Text = "Install Nerd Font";
+            btnInstallFont.Location = new Point(362, 153);
+            btnInstallFont.Size = new Size(98, 23);
+            btnInstallFont.FlatStyle = FlatStyle.Flat;
+            btnInstallFont.FlatAppearance.BorderSize = 0;
+            btnInstallFont.BackColor = Color.FromArgb(215, 128, 32);
+            btnInstallFont.ForeColor = Color.White;
+            btnInstallFont.Font = new Font("Segoe UI Semibold", 7.8f);
+            btnInstallFont.Cursor = Cursors.Hand;
+            btnInstallFont.Visible = false;
+            btnInstallFont.Click += BtnInstallFont_Click;
+            this.Controls.Add(btnInstallFont);
+
             themeCombo = new ComboBox();
             themeCombo.Location = new Point(20, 180);
-            themeCombo.Size = new Size(430, 34);
+            themeCombo.Size = new Size(440, 34);
             themeCombo.DropDownStyle = ComboBoxStyle.DropDownList;
             themeCombo.DrawMode = DrawMode.OwnerDrawFixed;
             themeCombo.ItemHeight = 28;
@@ -129,25 +181,26 @@ namespace TrippyTerminal
             };
             this.Controls.Add(themeCombo);
 
-            Label lblTargets = new Label();
-            lblTargets.Text = "Apply to:";
-            lblTargets.Location = new Point(20, 226);
-            lblTargets.Size = new Size(70, 22);
-            lblTargets.ForeColor = TextMuted;
-            lblTargets.Font = new Font("Segoe UI", 9f);
-            this.Controls.Add(lblTargets);
-
-            chkWt = CreateCheckBox("Windows Terminal", 88, 225, 138, true);
-            chkPrompt = CreateCheckBox("PS Prompt", 230, 225, 96, true);
-            chkStatusline = CreateCheckBox("Statusline", 332, 225, 118, true);
+            // Targets row 1: Shader + PS Prompt
+            chkWt = CreateCheckBox("Windows Terminal Shader", 20, 224, 185, true);
+            chkPrompt = CreateCheckBox("Themed PowerShell Prompt", 218, 224, 210, true);
             this.Controls.Add(chkWt);
             this.Controls.Add(chkPrompt);
-            this.Controls.Add(chkStatusline);
 
+            // Stylized Status Bar option row (dedicated on/off toggle)
+            chkStylizedBar = CreateCheckBox("Enable Stylized Status Bar (Claude / agy \u2014 uses Nerd Font)", 20, 250, 435, ThemeManager.GetStylizedStatusBarEnabled());
+            chkStylizedBar.ForeColor = Color.FromArgb(196, 216, 255);
+            chkStylizedBar.CheckedChanged += delegate
+            {
+                ThemeManager.SetStylizedStatusBarEnabled(chkStylizedBar.Checked);
+            };
+            this.Controls.Add(chkStylizedBar);
+
+            // Primary Action Buttons
             btnApply = new Button();
             btnApply.Text = "Apply Theme";
-            btnApply.Location = new Point(20, 264);
-            btnApply.Size = new Size(222, 44);
+            btnApply.Location = new Point(20, 286);
+            btnApply.Size = new Size(228, 44);
             btnApply.FlatStyle = FlatStyle.Flat;
             btnApply.FlatAppearance.BorderSize = 0;
             btnApply.BackColor = Color.FromArgb(142, 68, 232);
@@ -159,8 +212,8 @@ namespace TrippyTerminal
 
             btnDefault = new Button();
             btnDefault.Text = "Set to Default";
-            btnDefault.Location = new Point(254, 264);
-            btnDefault.Size = new Size(196, 44);
+            btnDefault.Location = new Point(260, 286);
+            btnDefault.Size = new Size(200, 44);
             btnDefault.FlatStyle = FlatStyle.Flat;
             btnDefault.FlatAppearance.BorderSize = 1;
             btnDefault.FlatAppearance.BorderColor = BorderSubtle;
@@ -172,22 +225,17 @@ namespace TrippyTerminal
             btnDefault.Click += BtnDefault_Click;
             this.Controls.Add(btnDefault);
 
+            // Status Strip
             lblStatus = new Label();
-            lblStatus.Location = new Point(20, 322);
-            lblStatus.Size = new Size(430, 32);
+            lblStatus.Location = new Point(20, 342);
+            lblStatus.Size = new Size(440, 34);
             lblStatus.ForeColor = TextMuted;
             lblStatus.Font = new Font("Segoe UI", 8.8f);
             lblStatus.Text = "Pick any theme and click Apply. Windows Terminal reloads shaders live.";
             this.Controls.Add(lblStatus);
 
-            lnkFolder = new LinkLabel();
-            lnkFolder.Text = "Open Shaders Folder";
-            lnkFolder.Location = new Point(20, 360);
-            lnkFolder.AutoSize = true;
-            lnkFolder.LinkColor = Color.FromArgb(116, 178, 255);
-            lnkFolder.ActiveLinkColor = Color.White;
-            lnkFolder.LinkBehavior = LinkBehavior.HoverUnderline;
-            lnkFolder.Font = new Font("Segoe UI", 8.5f);
+            // Footer links: Shaders Folder | Submit a Theme | Refresh List
+            lnkFolder = CreateLink("Open Shaders Folder", 20, 386);
             lnkFolder.Click += delegate
             {
                 try
@@ -202,20 +250,42 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkFolder);
 
-            lnkRefresh = new LinkLabel();
-            lnkRefresh.Text = "Refresh List";
-            lnkRefresh.Location = new Point(378, 360);
-            lnkRefresh.AutoSize = true;
-            lnkRefresh.LinkColor = Color.FromArgb(116, 178, 255);
-            lnkRefresh.ActiveLinkColor = Color.White;
-            lnkRefresh.LinkBehavior = LinkBehavior.HoverUnderline;
-            lnkRefresh.Font = new Font("Segoe UI", 8.5f);
+            lnkSubmit = CreateLink("Submit a Theme (Get Credited)", 168, 386);
+            lnkSubmit.LinkColor = Color.FromArgb(130, 238, 178);
+            lnkSubmit.Click += delegate
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(ThemeManager.SubmitThemeUrl) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("Could not open browser: " + ex.Message, true);
+                }
+            };
+            this.Controls.Add(lnkSubmit);
+
+            lnkRefresh = CreateLink("Refresh", 410, 386);
             lnkRefresh.Click += delegate
             {
                 LoadThemes(false);
+                RefreshNerdFontBadge();
                 SetStatus("Refreshed theme list (" + themes.Count + " themes found).", false);
             };
             this.Controls.Add(lnkRefresh);
+        }
+
+        private LinkLabel CreateLink(string text, int x, int y)
+        {
+            LinkLabel ll = new LinkLabel();
+            ll.Text = text;
+            ll.Location = new Point(x, y);
+            ll.AutoSize = true;
+            ll.LinkColor = Color.FromArgb(116, 178, 255);
+            ll.ActiveLinkColor = Color.White;
+            ll.LinkBehavior = LinkBehavior.HoverUnderline;
+            ll.Font = new Font("Segoe UI", 8.5f);
+            return ll;
         }
 
         private CheckBox CreateCheckBox(string text, int x, int y, int width, bool isChecked)
@@ -229,6 +299,61 @@ namespace TrippyTerminal
             cb.BackColor = BgDark;
             cb.Font = new Font("Segoe UI", 8.8f);
             return cb;
+        }
+
+        private void RefreshNerdFontBadge()
+        {
+            bool hasFont = ThemeManager.IsNerdFontInstalled();
+            if (hasFont)
+            {
+                lblFontStatus.Text = "\u2713 Nerd Font ready";
+                lblFontStatus.ForeColor = Color.FromArgb(110, 224, 156);
+                lblFontStatus.Location = new Point(290, 156);
+                lblFontStatus.Size = new Size(170, 20);
+                btnInstallFont.Visible = false;
+            }
+            else
+            {
+                lblFontStatus.Text = "\u26A0 Nerd Font missing";
+                lblFontStatus.ForeColor = Color.FromArgb(255, 186, 86);
+                lblFontStatus.Location = new Point(220, 156);
+                lblFontStatus.Size = new Size(138, 20);
+                btnInstallFont.Visible = true;
+            }
+        }
+
+        private void BtnInstallFont_Click(object sender, EventArgs e)
+        {
+            btnInstallFont.Enabled = false;
+            btnInstallFont.Text = "Installing...";
+            SetStatus("Downloading JetBrainsMono Nerd Font...", false);
+
+            Thread worker = new Thread(delegate()
+            {
+                try
+                {
+                    ThemeManager.InstallJetBrainsMonoNerdFont(delegate(string msg)
+                    {
+                        this.BeginInvoke((Action)delegate { SetStatus(msg, false); });
+                    });
+                    this.BeginInvoke((Action)delegate
+                    {
+                        RefreshNerdFontBadge();
+                        SetStatus("JetBrainsMono Nerd Font installed! Restart Windows Terminal to use it.", false);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    this.BeginInvoke((Action)delegate
+                    {
+                        btnInstallFont.Enabled = true;
+                        btnInstallFont.Text = "Install Nerd Font";
+                        SetStatus("Font install failed: " + ex.Message, true);
+                    });
+                }
+            });
+            worker.IsBackground = true;
+            worker.Start();
         }
 
         private void LoadThemes(bool selectActive)
@@ -279,7 +404,6 @@ namespace TrippyTerminal
             int g = Math.Min(255, t.AccentColor.G + 22);
             int b = Math.Min(255, t.AccentColor.B + 22);
             btnApply.FlatAppearance.MouseOverBackColor = Color.FromArgb(r, g, b);
-            // Keep button text high contrast on bright accents like Gold / Cyan
             double luma = t.AccentColor.R * 0.299 + t.AccentColor.G * 0.587 + t.AccentColor.B * 0.114;
             btnApply.ForeColor = (luma > 175) ? Color.FromArgb(16, 18, 26) : Color.White;
         }
@@ -347,20 +471,14 @@ namespace TrippyTerminal
             if (theme.Id == "matrix-aurora")
             {
                 using (SolidBrush darkBg = new SolidBrush(Color.FromArgb(4, 12, 10)))
-                {
                     g.FillRectangle(darkBg, rect);
-                }
-                // Aurora borealis curtains
                 for (int i = 0; i < 3; i++)
                 {
                     float yOff = 18f + i * 16f + (float)Math.Sin(animTime * 0.9f + i) * 6f;
                     Color ac = (i == 1) ? Color.FromArgb(75, 110, 45, 220) : Color.FromArgb(80, 15, 225, 145);
                     using (Pen ap = new Pen(ac, 18f))
-                    {
-                        g.DrawBezier(ap, new PointF(-10, yOff), new PointF(140, yOff - 16), new PointF(290, yOff + 16), new PointF(440, yOff));
-                    }
+                        g.DrawBezier(ap, new PointF(-10, yOff), new PointF(140, yOff - 16), new PointF(290, yOff + 16), new PointF(450, yOff));
                 }
-                // Cascading mirrored Katakana/digit rain
                 using (Font mf = new Font("Consolas", 9.5f, FontStyle.Bold))
                 {
                     for (int col = 0; col < 24; col++)
@@ -375,9 +493,7 @@ namespace TrippyTerminal
                             int idx = (col * 7 + k * 3 + (int)(animTime * 3)) % MatrixGlyphs.Length;
                             Color c = (k == 0) ? Color.FromArgb(245, 215, 255, 230) : Color.FromArgb(Math.Max(30, 210 - k * 42), 20, 240, 110);
                             using (SolidBrush mb = new SolidBrush(c))
-                            {
                                 g.DrawString(MatrixGlyphs[idx], mf, mb, x, gy);
-                            }
                         }
                     }
                 }
@@ -389,20 +505,16 @@ namespace TrippyTerminal
                     float yOff = 24f + i * 20f + (float)Math.Sin(animTime + i * 1.4f) * 8f;
                     Color ribbonCol = (i % 2 == 0) ? Color.FromArgb(95, 210, 48, 255) : Color.FromArgb(85, 0, 232, 240);
                     using (Pen p = new Pen(ribbonCol, 14f))
-                    {
                         g.DrawBezier(p, new PointF(-10, yOff),
                             new PointF(140, yOff - 24f * (float)Math.Sin(animTime * 0.8f + i)),
                             new PointF(280, yOff + 24f * (float)Math.Cos(animTime * 0.7f + i)),
-                            new PointF(440, yOff));
-                    }
+                            new PointF(450, yOff));
                 }
             }
             else if (theme.Id == "winter-campfire")
             {
                 using (LinearGradientBrush night = new LinearGradientBrush(rect, Color.FromArgb(10, 18, 42), Color.FromArgb(8, 14, 28), 90f))
-                {
                     g.FillRectangle(night, rect);
-                }
                 float cx = rect.Width * 0.5f, cy = rect.Height * 0.64f;
                 float flick = 0.88f + 0.12f * (float)Math.Sin(animTime * 4.5f);
                 using (SolidBrush glow1 = new SolidBrush(Color.FromArgb((int)(55 * flick), 255, 110, 28)))
@@ -416,7 +528,6 @@ namespace TrippyTerminal
                     g.DrawLine(logPen, cx - 24, cy + 16, cx + 24, cy + 8);
                     g.DrawLine(logPen, cx - 24, cy + 8, cx + 24, cy + 16);
                 }
-                // Crystalline 6-arm snowflakes
                 using (Pen sp = new Pen(Color.FromArgb(195, 225, 245, 255), 1.2f))
                 {
                     for (int i = 0; i < 18; i++)
@@ -427,17 +538,14 @@ namespace TrippyTerminal
                         for (int a = 0; a < 3; a++)
                         {
                             double ang = animTime * 0.8 + i + a * Math.PI / 3.0;
-                            float dx = (float)Math.Cos(ang) * r;
-                            float dy = (float)Math.Sin(ang) * r;
+                            float dx = (float)Math.Cos(ang) * r, dy = (float)Math.Sin(ang) * r;
                             g.DrawLine(sp, sx - dx, sy - dy, sx + dx, sy + dy);
                         }
                     }
                 }
                 using (LinearGradientBrush festBrush = new LinearGradientBrush(rect, Color.FromArgb(245, 48, 72), Color.FromArgb(32, 225, 118), (animTime * 40f) % 360f))
                 using (Pen festPen = new Pen(festBrush, 3f))
-                {
                     g.DrawRectangle(festPen, 1, 1, rect.Width - 2, rect.Height - 2);
-                }
             }
             else if (theme.Id == "pixel-snow")
             {
@@ -462,7 +570,7 @@ namespace TrippyTerminal
             {
                 using (LinearGradientBrush night = new LinearGradientBrush(rect, Color.FromArgb(8, 10, 28), Color.FromArgb(24, 14, 48), 90f))
                     g.FillRectangle(night, rect);
-                float[] bxs = new float[] { 95f, 220f, 345f };
+                float[] bxs = new float[] { 95f, 225f, 355f };
                 float[] bys = new float[] { 42f, 34f, 48f };
                 for (int b = 0; b < 3; b++)
                 {
@@ -492,10 +600,8 @@ namespace TrippyTerminal
                 {
                     float y = 14 + i * 18 + (float)Math.Sin(animTime * 0.8f + i) * 7f;
                     using (Pen gp = new Pen(Color.FromArgb(115, 250, 200, 62), 7f))
-                    {
                         g.DrawBezier(gp, new PointF(-10, y), new PointF(140, y + 18 * (float)Math.Sin(animTime + i)),
-                            new PointF(290, y - 18 * (float)Math.Cos(animTime + i)), new PointF(440, y));
-                    }
+                            new PointF(290, y - 18 * (float)Math.Cos(animTime + i)), new PointF(450, y));
                 }
                 using (SolidBrush dust = new SolidBrush(Color.FromArgb(220, 255, 240, 165)))
                 {
@@ -516,13 +622,11 @@ namespace TrippyTerminal
                 {
                     double a = i * (Math.PI * 2.0 / 28.0);
                     float prog = ((animTime * 0.8f + (i * 0.13f)) % 1f);
-                    float r1 = 10 + prog * 180f;
+                    float r1 = 10 + prog * 185f;
                     float r2 = r1 + 12 + prog * 28f;
                     using (Pen rp = new Pen(HueToColor(i * 14f + animTime * 80f, (int)(prog * 220)), 2.2f))
-                    {
                         g.DrawLine(rp, cx + (float)Math.Cos(a) * r1, cy + (float)Math.Sin(a) * r1,
                             cx + (float)Math.Cos(a) * r2, cy + (float)Math.Sin(a) * r2);
-                    }
                 }
             }
             else if (theme.Id == "sakura-pink")
@@ -534,21 +638,17 @@ namespace TrippyTerminal
                     float px = ((rect.Width - ((i * 53 + animTime * 16f) % rect.Width)) + rect.Width) % rect.Width;
                     float py = (i * 29 + animTime * (10f + (i % 3) * 4f)) % rect.Height;
                     using (SolidBrush pb = new SolidBrush(Color.FromArgb(210, 255, 165 + (i % 4) * 18, 215)))
-                    {
                         g.FillEllipse(pb, px, py, 8, 5);
-                    }
                 }
             }
             else if (theme.Id == "purple-ocean")
             {
                 using (LinearGradientBrush vsky = new LinearGradientBrush(rect, Color.FromArgb(16, 6, 44), Color.FromArgb(78, 24, 128), 90f))
                     g.FillRectangle(vsky, rect);
-                // Lavender moon
                 using (SolidBrush mg = new SolidBrush(Color.FromArgb(70, 185, 110, 255)))
                     g.FillEllipse(mg, rect.Width / 2 - 36, 6, 72, 72);
                 using (SolidBrush md = new SolidBrush(Color.FromArgb(235, 242, 224, 255)))
                     g.FillEllipse(md, rect.Width / 2 - 16, 22, 32, 32);
-                // 4 animated rolling purple water waves
                 for (int w = 0; w < 4; w++)
                 {
                     List<PointF> pts = new List<PointF>();
@@ -574,10 +674,8 @@ namespace TrippyTerminal
             {
                 using (LinearGradientBrush sbg = new LinearGradientBrush(rect, Color.FromArgb(14, 5, 36), Color.FromArgb(88, 12, 92), 90f))
                     g.FillRectangle(sbg, rect);
-                // Retro sun
-                using (LinearGradientBrush sunB = new LinearGradientBrush(new Rectangle(175, 10, 80, 72), Color.FromArgb(255, 224, 56), Color.FromArgb(255, 34, 138), 90f))
-                    g.FillEllipse(sunB, 175, 10, 80, 72);
-                // Perspective neon grid
+                using (LinearGradientBrush sunB = new LinearGradientBrush(new Rectangle(180, 10, 80, 72), Color.FromArgb(255, 224, 56), Color.FromArgb(255, 34, 138), 90f))
+                    g.FillEllipse(sunB, 180, 10, 80, 72);
                 using (SolidBrush gnd = new SolidBrush(Color.FromArgb(220, 18, 6, 36)))
                     g.FillRectangle(gnd, 0, 66, rect.Width, rect.Height - 66);
                 using (Pen gp = new Pen(Color.FromArgb(175, 255, 45, 175), 1.2f))
@@ -601,8 +699,8 @@ namespace TrippyTerminal
                 using (Pen lp1 = new Pen(Color.FromArgb((int)(210 * pulse), 255, 78, 18), 5f))
                 using (Pen lp2 = new Pen(Color.FromArgb((int)(230 * pulse), 255, 215, 80), 1.8f))
                 {
-                    PointF[] crack1 = new PointF[] { new PointF(10, 115), new PointF(95, 72), new PointF(175, 92), new PointF(265, 44), new PointF(360, 68), new PointF(430, 26) };
-                    PointF[] crack2 = new PointF[] { new PointF(65, 14), new PointF(140, 48), new PointF(220, 32), new PointF(315, 86), new PointF(415, 112) };
+                    PointF[] crack1 = new PointF[] { new PointF(10, 115), new PointF(95, 72), new PointF(175, 92), new PointF(265, 44), new PointF(360, 68), new PointF(440, 26) };
+                    PointF[] crack2 = new PointF[] { new PointF(65, 14), new PointF(140, 48), new PointF(220, 32), new PointF(315, 86), new PointF(425, 112) };
                     g.DrawLines(lp1, crack1); g.DrawLines(lp2, crack1);
                     g.DrawLines(lp1, crack2); g.DrawLines(lp2, crack2);
                 }
@@ -617,7 +715,6 @@ namespace TrippyTerminal
                     for (int i = 0; i < 24; i++)
                         g.FillEllipse(st, (i * 73 + 11) % rect.Width, (i * 41 + 7) % rect.Height, 2, 2);
                 }
-                // Accretion disk & photon ring
                 using (Pen diskPen = new Pen(Color.FromArgb(190, 255, 142, 42), 7f))
                     g.DrawEllipse(diskPen, cx - 88, cy - 15, 176, 30);
                 using (Pen ringPen = new Pen(Color.FromArgb(225, 255, 198, 95), 3f))
@@ -628,20 +725,28 @@ namespace TrippyTerminal
                     g.DrawArc(frontArc, cx - 88, cy - 15, 176, 30, 5, 170);
             }
 
-            // Bottom scrim for legible title + description
+            // Bottom scrim for legible title, author credit & description
             using (LinearGradientBrush scrim = new LinearGradientBrush(
-                new Rectangle(0, 54, rect.Width, rect.Height - 54),
+                new Rectangle(0, 52, rect.Width, rect.Height - 52),
                 Color.FromArgb(15, 10, 14, 22),
-                Color.FromArgb(225, 12, 14, 22),
+                Color.FromArgb(230, 12, 14, 22),
                 90f))
             {
-                g.FillRectangle(scrim, 0, 54, rect.Width, rect.Height - 54);
+                g.FillRectangle(scrim, 0, 52, rect.Width, rect.Height - 52);
             }
 
+            // Theme Name + Author credit ("by: toastyy") inside the app preview card only
             using (Font titleFont = new Font("Segoe UI Semibold", 13.5f))
             using (SolidBrush titleBrush = new SolidBrush(Color.White))
             {
                 g.DrawString(theme.DisplayName, titleFont, titleBrush, 14, 66);
+                SizeF titleSize = g.MeasureString(theme.DisplayName, titleFont);
+                string credit = "by: " + (string.IsNullOrEmpty(theme.Author) ? "toastyy" : theme.Author);
+                using (Font creditFont = new Font("Segoe UI", 8.8f, FontStyle.Italic))
+                using (SolidBrush creditBrush = new SolidBrush(Color.FromArgb(195, 188, 204, 232)))
+                {
+                    g.DrawString(credit, creditFont, creditBrush, 14 + titleSize.Width + 4, 72);
+                }
             }
 
             if (theme.Id.Equals(activeThemeId, StringComparison.OrdinalIgnoreCase))
@@ -659,7 +764,7 @@ namespace TrippyTerminal
             using (Font descFont = new Font("Segoe UI", 8.5f))
             using (SolidBrush descBrush = new SolidBrush(Color.FromArgb(220, 228, 242)))
             {
-                g.DrawString(theme.Description, descFont, descBrush, new RectangleF(14, 94, rect.Width - 28, 28));
+                g.DrawString(theme.Description, descFont, descBrush, new RectangleF(14, 96, rect.Width - 28, 28));
             }
 
             using (Pen borderPen = new Pen(BorderSubtle, 1f))
@@ -675,7 +780,7 @@ namespace TrippyTerminal
 
             try
             {
-                string msg = ThemeManager.ApplyTheme(theme, chkWt.Checked, chkPrompt.Checked, chkStatusline.Checked);
+                string msg = ThemeManager.ApplyTheme(theme, chkWt.Checked, chkPrompt.Checked, chkStylizedBar.Checked);
                 activeThemeId = theme.Id;
                 themeCombo.Invalidate();
                 previewPanel.Invalidate();
@@ -691,7 +796,7 @@ namespace TrippyTerminal
         {
             try
             {
-                string msg = ThemeManager.ResetToDefault(chkWt.Checked, chkPrompt.Checked, chkStatusline.Checked);
+                string msg = ThemeManager.ResetToDefault(chkWt.Checked, chkPrompt.Checked, true);
                 activeThemeId = "default";
                 themeCombo.Invalidate();
                 previewPanel.Invalidate();

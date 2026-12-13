@@ -1,14 +1,25 @@
 # Trippy Terminal
 
-A lightweight standalone Windows `.exe` GUI + CLI switcher for Windows Terminal pixel shaders, PowerShell prompts, and Claude Code / `agy` statuslines.
+A lightweight Windows desktop app & CLI switcher for animated **Windows Terminal** HLSL pixel shaders, themed PowerShell prompts, and an optional **Stylized Status Bar** for Claude Code / `agy`.
 
-## Included Themes (12 Built-In + Auto-Discovered Custom Shaders)
+## Download & Install (Recommended)
 
-| Theme | CLI Shorthand | Description |
+1. Download **`trippy-terminal-setup.exe`** from the **[Latest Release](https://github.com/Prod-Toastyy/trippy-terminal/releases/latest)**.
+2. Run the setup wizard:
+   - **Choose your install folder** (default: `%LOCALAPPDATA%\Programs\trippy-terminal`, no admin required).
+   - **Automatic Prerequisites**: Installs **JetBrainsMono Nerd Font** (required for icons & stylized status bar glyphs) and portable **Node.js LTS** (if Stylized Status Bar is enabled).
+   - **Optional Stylized Status Bar**: Choose whether to turn on the stylized status bar during install—or toggle it on/off anytime inside the app!
+   - Adds the **`trippy`** terminal command, Start Menu shortcut, and a clean entry in Windows Installed Apps.
+
+*(Prefer a portable executable? Download `trippy-terminal.exe` from Releases—all 12 built-in shaders and statuslines are embedded inside the single `.exe`.)*
+
+## Included Themes (12 Built-In + Custom Shader Auto-Discovery)
+
+| Theme | CLI Command | Description |
 |---|---|---|
-| **Matrix Aurora** | `trippy matrix` | Mirrored half-width Japanese Katakana + numbers/symbols/Latin rain over Aurora Borealis |
-| **Winter Campfire** | `trippy winter` | Rotating 6-point crystalline snowflakes + snowy pine clearing + center campfire + red/green UI |
-| **Pixel Snow** | `trippy snow` | Detailed 8-bit pixel crystal snowflake sprites + starlight + glittery snowflake bar |
+| **Matrix Aurora** | `trippy matrix` | Mirrored half-width Japanese Katakana + digits/symbols/Latin rain over Aurora Borealis |
+| **Winter Campfire** | `trippy winter` | Rotating 6-point crystal snowflakes + snowy pine clearing + center campfire + red/green rainbow UI |
+| **Pixel Snow** | `trippy snow` | Detailed 8-bit crystal snowflake sprites + starlight + glittery snowflake bar |
 | **Trippy Aurora** | `trippy aurora` | Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow statusline |
 | **Midnight Fireworks** | `trippy fireworks` | Launching rockets bursting into radial sparkling fireworks & gravity-drooping glitter trails |
 | **Liquid Gold** | `trippy gold` | Molten 24k metallic gold caustics over obsidian velvet + floating gold dust glints |
@@ -19,42 +30,31 @@ A lightweight standalone Windows `.exe` GUI + CLI switcher for Windows Terminal 
 | **Volcanic Magma** | `trippy lava` | Cracked obsidian basalt crust with pulsing molten lava fissures & rising embers |
 | **Cosmic Black Hole** | `trippy blackhole` | Gargantua swirling relativistic accretion disk + lensed starfield & cosmic nebula |
 
-Drop any extra `.hlsl` file into `~/.terminal-shaders/` and click **Refresh List** to use it in the dropdown automatically.
-
-## Install from GitHub Releases
-
-Since this repo is currently private, install using [GitHub CLI](https://cli.github.com/) (`gh auth login` first):
-
-```powershell
-gh release download --repo Prod-Toastyy/trippy-terminal --pattern "install.ps1" --dir $env:TEMP --clobber
-& "$env:TEMP\install.ps1"
-```
-
-Or download `trippy-terminal.exe` directly from the [Releases](../../releases) page and double-click it—every built-in shader and statusline is embedded inside the single `.exe`.
-
 ## Terminal Commands
 
 ```powershell
 trippy              # Open the GUI
-trippy list         # List all themes
+trippy list         # List all themes & status
 trippy matrix       # Switch to Matrix Aurora (live!)
 trippy winter       # Switch to Winter Campfire (live!)
-trippy snow         # Switch to Pixel Snow (live!)
-trippy fireworks    # Switch to Midnight Fireworks (live!)
-trippy gold         # Switch to Liquid Gold (live!)
-trippy rgb          # Switch to RGB Hyperdrive (live!)
-trippy pink         # Switch to Sakura Pink Neon (live!)
 trippy purple       # Switch to Purple Ocean Waves (live!)
-trippy synthwave    # Switch to Cyber Synthwave (live!)
-trippy lava         # Switch to Volcanic Magma (live!)
-trippy blackhole    # Switch to Cosmic Black Hole (live!)
+trippy bar on       # Turn on Stylized Status Bar
+trippy bar off      # Turn off Stylized Status Bar
 trippy default      # Reset Windows Terminal, prompt, and statusline to default
 ```
 
-## Build Locally
+## Submit Your Own Theme (Get Credited!)
 
-Zero external SDKs needed—uses the built-in Windows `.NET Framework` C# compiler:
+Made a sick HLSL shader? Click **Submit a Theme (Get Credited)** inside the Trippy Terminal app or fill out the **[Theme Submission Form](https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml)**! Accepted themes are bundled into Trippy Terminal with your creator credit (`by: your-name`) displayed on the theme card. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+You can also test local shaders immediately by dropping any `.hlsl` file into `%USERPROFILE%\.terminal-shaders\` (optionally with `// Author: YourName` at the top) and clicking **Refresh** in the app.
+
+## Build From Source
+
+Zero external SDKs required—uses the built-in Windows `.NET Framework` compiler:
 
 ```powershell
 .\build.ps1
 ```
+
+Produces both `dist\trippy-terminal.exe` and `dist\trippy-terminal-setup.exe`.
