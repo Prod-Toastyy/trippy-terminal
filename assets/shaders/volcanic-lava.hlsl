@@ -4,6 +4,8 @@
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 0
 #define TRIPPY_ANIM_SPEED 1.00
+#define TRIPPY_HUE_SHIFT 0.00
+#define TRIPPY_SAT_SCALE 1.00
 // Volcanic Magma (Revamped): Cracked dark obsidian basalt crust with pulsing molten lava fissures,
 // smooth circular glowing embers (zero clipping!), and subtle rising heat shimmer.
 Texture2D shaderTexture;
@@ -93,9 +95,24 @@ float3 applyCrtScanlines(float3 color, float2 uv) {
     return color * scan * vig;
 }
 
+float3 shiftThemeColor(float3 c, float hueTurns, float satScale) {
+    if (abs(hueTurns) > 0.001) {
+        float ang = hueTurns * 6.2831853;
+        float cs = cos(ang);
+        float sn = sin(ang);
+        float3 k = float3(0.57735027, 0.57735027, 0.57735027);
+        c = c * cs + cross(k, c) * sn + k * dot(k, c) * (1.0 - cs);
+    }
+    if (abs(satScale - 1.0) > 0.001) {
+        float gray = dot(c, float3(0.299, 0.587, 0.114));
+        c = lerp(float3(gray, gray, gray), c, satScale);
+    }
+    return saturate(c);
+}
+
 // Readability modes: 0 = Off, 1 = Smart text-only drop-shadow (skips CLI dividers, pixel-art & TUI panels)
 float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, float3 themeOutline, out float boxInside) {
-    scene *= TRIPPY_BG_INTENSITY;
+    scene = shiftThemeColor(scene, TRIPPY_HUE_SHIFT, TRIPPY_SAT_SCALE) * TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;

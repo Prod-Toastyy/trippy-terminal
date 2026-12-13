@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyCompany("toastyy")]
 [assembly: AssemblyProduct("Trippy Terminal")]
 [assembly: AssemblyCopyright("Copyright (c) toastyy")]
-[assembly: AssemblyVersion("2.16.0.0")]
-[assembly: AssemblyFileVersion("2.16.0.0")]
+[assembly: AssemblyVersion("2.17.0.0")]
+[assembly: AssemblyFileVersion("2.17.0.0")]

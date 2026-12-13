@@ -4,6 +4,7 @@
 (function () {
   if (window.__TRIPPY_VSCODE_INIT) return;
   window.__TRIPPY_VSCODE_INIT = true;
+  const canvases = new Set();
 
   const KATA = [
     '\uFF71','\uFF72','\uFF73','\uFF74','\uFF75','\uFF76','\uFF77','\uFF78','\uFF79','\uFF7A',
@@ -19,6 +20,8 @@
       crt: typeof c.crt === 'number' ? c.crt : 0.45,
       bloom: typeof c.bloom === 'number' ? c.bloom : 0.70,
       speed: typeof c.speed === 'number' ? c.speed : 1.0,
+      hue: typeof c.hue === 'number' ? c.hue : 0,
+      sat: typeof c.sat === 'number' ? c.sat : 100,
       wavy: !!c.wavy,
       shadow: !!c.shadow,
       bg: c.bg || '#0A101D',
@@ -32,6 +35,8 @@
     root.style.setProperty('--trippy-bloom-alpha', String((cfg.bloom * 0.42).toFixed(2)));
     root.classList.toggle('trippy-wavy-on', cfg.wavy);
     root.classList.toggle('trippy-bloom-on', cfg.bloom > 0.05);
+    const fStr = (cfg.hue !== 0 || cfg.sat !== 100) ? `hue-rotate(${cfg.hue}deg) saturate(${cfg.sat}%)` : 'none';
+    canvases.forEach((cv) => { cv.style.filter = fStr; });
   }
 
   function hsv(h, s, v, a) {
@@ -451,14 +456,15 @@
     ctx.restore();
   }
 
-  const canvases = new Set();
-
   function attachToTerminals() {
     const containers = document.querySelectorAll('.terminal-outer-container');
+    const cfg = getCfg();
+    const fStr = (cfg.hue !== 0 || cfg.sat !== 100) ? `hue-rotate(${cfg.hue}deg) saturate(${cfg.sat}%)` : 'none';
     containers.forEach((el) => {
       if (el.querySelector(':scope > canvas.trippy-vscode-canvas')) return;
       const cv = document.createElement('canvas');
       cv.className = 'trippy-vscode-canvas';
+      cv.style.filter = fStr;
       el.insertBefore(cv, el.firstChild);
       canvases.add(cv);
     });

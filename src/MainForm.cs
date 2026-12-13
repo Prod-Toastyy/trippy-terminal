@@ -54,7 +54,7 @@ namespace TrippyTerminal
             this.skipAutoUpdate = skipAutoUpdate;
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "trippy-terminal :: v" + ThemeManager.AppVersion;
-            this.ClientSize = UiTheme.Sz(560, 536);
+            this.ClientSize = UiTheme.Sz(560, 574);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -185,12 +185,14 @@ namespace TrippyTerminal
             };
             optsCard.Controls.Add(btnAiCli);
 
-            // Customize & Preferences Button
-            btnCustomize = UiTheme.CreateButton(":: customize_readability_&_preferences ::", 20, 370, 520, 32, UiTheme.Surface, UiTheme.LofiLilac, true);
+            // Customize & Preferences Button (passes selected theme for per-theme saved settings!)
+            btnCustomize = UiTheme.CreateButton(":: customize_&_per_theme_settings ::", 20, 370, 520, 32, UiTheme.Surface, UiTheme.LofiLilac, true);
             btnCustomize.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnCustomize.Click += delegate
             {
-                using (CustomizeDialog dlg = new CustomizeDialog())
+                ThemeInfo sel = themeCombo.SelectedItem as ThemeInfo;
+                string selId = (sel != null) ? sel.Id : ThemeManager.GetActiveThemeId();
+                using (CustomizeDialog dlg = new CustomizeDialog(selId))
                 {
                     dlg.ShowDialog(this);
                 }
@@ -202,13 +204,50 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnCustomize);
 
+            // Theme Studio & Community Browser Row
+            Button btnStudio = UiTheme.CreateButton("[ theme_studio_&_remix ]", 20, 408, 254, 30, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
+            btnStudio.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
+            btnStudio.Click += delegate
+            {
+                ThemeInfo sel = themeCombo.SelectedItem as ThemeInfo;
+                string selId = (sel != null) ? sel.Id : ThemeManager.GetActiveThemeId();
+                using (ThemeStudioDialog dlg = new ThemeStudioDialog(selId))
+                {
+                    dlg.ShowDialog(this);
+                    if (!string.IsNullOrEmpty(dlg.SavedNewThemeId))
+                    {
+                        LoadThemes(true);
+                        SelectThemeById(dlg.SavedNewThemeId);
+                        SetStatus("[ok] saved & applied remix '" + dlg.SavedNewThemeId + "'!", false);
+                    }
+                }
+            };
+            this.Controls.Add(btnStudio);
+
+            Button btnCommunity = UiTheme.CreateButton("[ community_themes ]", 286, 408, 254, 30, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            btnCommunity.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
+            btnCommunity.Click += delegate
+            {
+                using (CommunityBrowserDialog dlg = new CommunityBrowserDialog())
+                {
+                    dlg.ShowDialog(this);
+                    LoadThemes(true);
+                    if (!string.IsNullOrEmpty(dlg.InstalledThemeId))
+                    {
+                        SelectThemeById(dlg.InstalledThemeId);
+                        SetStatus("[ok] installed & applied community theme '" + dlg.InstalledThemeId + "'!", false);
+                    }
+                }
+            };
+            this.Controls.Add(btnCommunity);
+
             // Primary Action Row
-            btnApply = UiTheme.CreateButton("> apply_theme", 20, 412, 262, 42, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            btnApply = UiTheme.CreateButton("> apply_theme", 20, 448, 262, 42, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnApply.Font = UiTheme.Mono(9.6f, FontStyle.Bold);
             btnApply.Click += BtnApply_Click;
             this.Controls.Add(btnApply);
 
-            btnDefault = UiTheme.CreateButton("reset_default", 294, 412, 246, 42, UiTheme.Surface, UiTheme.TextPrimary, true);
+            btnDefault = UiTheme.CreateButton("reset_default", 294, 448, 246, 42, UiTheme.Surface, UiTheme.TextPrimary, true);
             btnDefault.FlatAppearance.MouseOverBackColor = Color.FromArgb(58, 32, 46);
             btnDefault.Font = UiTheme.Mono(9.2f, FontStyle.Bold);
             btnDefault.Click += BtnDefault_Click;
@@ -217,7 +256,7 @@ namespace TrippyTerminal
             // Terminal Log Feedback
             lblStatus = new Label();
             lblStatus.UseMnemonic = false;
-            lblStatus.Location = UiTheme.Pt(20, 462);
+            lblStatus.Location = UiTheme.Pt(20, 498);
             lblStatus.Size = UiTheme.Sz(520, 24);
             lblStatus.ForeColor = UiTheme.TextMuted;
             lblStatus.Font = UiTheme.Mono(8.0f);
@@ -225,7 +264,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblStatus);
 
             // Footer Links
-            lnkFolder = UiTheme.CreateLink("./shaders", 20, 490, UiTheme.LofiSky);
+            lnkFolder = UiTheme.CreateLink("./shaders", 20, 526, UiTheme.LofiSky);
             lnkFolder.Click += delegate
             {
                 try
@@ -237,7 +276,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkFolder);
 
-            lnkSubmit = UiTheme.CreateLink("+ submit_theme (get_credited)", 128, 490, UiTheme.LofiMint);
+            lnkSubmit = UiTheme.CreateLink("+ submit_theme (get_credited)", 128, 526, UiTheme.LofiMint);
             lnkSubmit.Click += delegate
             {
                 try { Process.Start(new ProcessStartInfo(ThemeManager.SubmitThemeUrl) { UseShellExecute = true }); }
@@ -245,7 +284,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkSubmit);
 
-            lnkRefresh = UiTheme.CreateLink("[refresh]", 464, 490, UiTheme.LofiPeach);
+            lnkRefresh = UiTheme.CreateLink("[refresh]", 464, 526, UiTheme.LofiPeach);
             lnkRefresh.Click += delegate
             {
                 LoadThemes(false);
@@ -255,7 +294,7 @@ namespace TrippyTerminal
             this.Controls.Add(lnkRefresh);
 
             lblVersion = new Label();
-            lblVersion.Location = UiTheme.Pt(20, 512);
+            lblVersion.Location = UiTheme.Pt(20, 548);
             lblVersion.Size = UiTheme.Sz(520, 18);
             lblVersion.ForeColor = UiTheme.TextDim;
             lblVersion.Font = UiTheme.Mono(7.6f);
@@ -413,6 +452,21 @@ namespace TrippyTerminal
             if (themeCombo.Items.Count > 0) themeCombo.SelectedIndex = idx;
             UpdateAccentForSelection();
             if (previewPanel != null) previewPanel.Invalidate();
+        }
+
+        private void SelectThemeById(string themeId)
+        {
+            if (string.IsNullOrEmpty(themeId) || themes == null) return;
+            for (int i = 0; i < themes.Count; i++)
+            {
+                if (themes[i].Id.Equals(themeId, StringComparison.OrdinalIgnoreCase))
+                {
+                    themeCombo.SelectedIndex = i;
+                    UpdateAccentForSelection();
+                    if (previewPanel != null) previewPanel.Invalidate();
+                    return;
+                }
+            }
         }
 
         private void UpdateAccentForSelection()

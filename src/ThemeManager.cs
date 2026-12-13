@@ -106,12 +106,70 @@ namespace TrippyTerminal
         }
     }
 
+    public class ThemeVisualSettings
+    {
+        public string TextReadabilityMode; // "off" or "shadow"
+        public int BackgroundIntensity;    // 20..100
+        public int BloomStrength;          // 0..100
+        public int CrtStrength;            // 0..100
+        public int AnimationSpeed;         // 10..200
+        public string WavyTextMode;        // "auto", "on", "off"
+        public int HueShift;               // 0..360 degrees
+        public int Saturation;             // 0..200 percent
+
+        public ThemeVisualSettings()
+        {
+            TextReadabilityMode = "off";
+            BackgroundIntensity = 85;
+            BloomStrength = 70;
+            CrtStrength = 45;
+            AnimationSpeed = 100;
+            WavyTextMode = "auto";
+            HueShift = 0;
+            Saturation = 100;
+        }
+
+        public static ThemeVisualSettings FromGlobalPrefs(UserPreferences prefs)
+        {
+            ThemeVisualSettings ts = new ThemeVisualSettings();
+            if (prefs != null)
+            {
+                ts.TextReadabilityMode = (prefs.TextReadabilityMode == "shadow") ? "shadow" : "off";
+                ts.BackgroundIntensity = prefs.BackgroundIntensity;
+                ts.BloomStrength = prefs.BloomStrength;
+                ts.CrtStrength = prefs.CrtStrength;
+                ts.AnimationSpeed = prefs.AnimationSpeed;
+                ts.WavyTextMode = prefs.WavyTextMode ?? "auto";
+            }
+            ts.HueShift = 0;
+            ts.Saturation = 100;
+            return ts;
+        }
+    }
+
+    public class CommunityThemeEntry
+    {
+        public string Id;
+        public string DisplayName;
+        public string Author;
+        public string Description;
+        public string BackgroundHex;
+        public Color AccentColor;
+        public Color PreviewColor1;
+        public Color PreviewColor2;
+        public Color PreviewColor3;
+        public string ShaderUrl;
+        public string MetaUrl;
+        public string TagsText;
+    }
+
     public static class ThemeManager
     {
-        public const string AppVersion = "2.16.0";
-        public const string AssetsVersion = "2.16.0";
+        public const string AppVersion = "2.17.0";
+        public const string AssetsVersion = "2.17.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
+        public const string CommunityManifestUrl = "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/manifest.json";
 
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
@@ -445,22 +503,96 @@ namespace TrippyTerminal
                     custom.Description = "Custom HLSL shader from ~/.terminal-shaders/" + fileName;
                     custom.ShaderFileName = fileName;
                     custom.ShaderResourceName = null;
-                    custom.StatuslineFileName = null;
-                    custom.StatuslineResourceName = null;
+                    custom.StatuslineFileName = "trippy-statusline.js";
+                    custom.StatuslineResourceName = "trippy-statusline.js";
                     custom.StatuslineArgs = null;
                     custom.BackgroundHex = "#10131C";
                     custom.Padding = "4";
-                    custom.PromptStyle = "none";
+                    custom.PromptStyle = "trippy";
                     custom.PreviewColor1 = Color.FromArgb(24, 34, 54);
                     custom.PreviewColor2 = Color.FromArgb(52, 152, 148);
                     custom.PreviewColor3 = Color.FromArgb(118, 92, 212);
                     custom.AccentColor = Color.FromArgb(72, 198, 178);
                     custom.IsCustom = true;
+
+                    // Load optional sidecar <slug>.json metadata (from Community Browser or Theme Studio)
+                    string metaPath = Path.Combine(ShadersDir, baseName + ".json");
+                    if (File.Exists(metaPath))
+                    {
+                        ApplyCustomMetaJson(custom, metaPath);
+                    }
                     list.Add(custom);
                 }
             }
 
             return list;
+        }
+
+        public static Color ParseHexColor(string hex, Color fallback)
+        {
+            if (string.IsNullOrWhiteSpace(hex)) return fallback;
+            string s = hex.Trim().TrimStart('#');
+            if (s.Length == 6)
+            {
+                try
+                {
+                    int r = Convert.ToInt32(s.Substring(0, 2), 16);
+                    int g = Convert.ToInt32(s.Substring(2, 2), 16);
+                    int b = Convert.ToInt32(s.Substring(4, 2), 16);
+                    return Color.FromArgb(r, g, b);
+                }
+                catch { }
+            }
+            return fallback;
+        }
+
+        private static void ApplyCustomMetaJson(ThemeInfo custom, string metaPath)
+        {
+            try
+            {
+                Dictionary<string, object> d = JsonHelper.ParseObject(File.ReadAllText(metaPath, Utf8NoBom));
+                if (d == null) return;
+                object v;
+                if (d.TryGetValue("displayName", out v) && v != null && v.ToString().Trim().Length > 0)
+                    custom.DisplayName = v.ToString().Trim();
+                if (d.TryGetValue("author", out v) && v != null && v.ToString().Trim().Length > 0)
+                    custom.Author = v.ToString().Trim();
+                if (d.TryGetValue("description", out v) && v != null && v.ToString().Trim().Length > 0)
+                    custom.Description = v.ToString().Trim();
+                if (d.TryGetValue("background", out v) && v != null && v.ToString().Trim().StartsWith("#"))
+                    custom.BackgroundHex = v.ToString().Trim();
+                if (d.TryGetValue("accent", out v) && v != null)
+                    custom.AccentColor = ParseHexColor(v.ToString(), custom.AccentColor);
+                if (d.TryGetValue("previewColors", out v))
+                {
+                    object[] arr = v as object[];
+                    if (arr != null && arr.Length >= 3)
+                    {
+                        custom.PreviewColor1 = ParseHexColor(arr[0] != null ? arr[0].ToString() : null, custom.PreviewColor1);
+                        custom.PreviewColor2 = ParseHexColor(arr[1] != null ? arr[1].ToString() : null, custom.PreviewColor2);
+                        custom.PreviewColor3 = ParseHexColor(arr[2] != null ? arr[2].ToString() : null, custom.PreviewColor3);
+                    }
+                }
+                if (d.TryGetValue("aliases", out v))
+                {
+                    object[] arr = v as object[];
+                    if (arr != null && arr.Length > 0)
+                    {
+                        List<string> al = new List<string>();
+                        al.Add(custom.Id);
+                        foreach (object item in arr)
+                        {
+                            if (item != null)
+                            {
+                                string s = item.ToString().Trim().ToLowerInvariant();
+                                if (s.Length > 0 && !al.Contains(s)) al.Add(s);
+                            }
+                        }
+                        custom.Aliases = al.ToArray();
+                    }
+                }
+            }
+            catch { }
         }
 
         private static string DetectCustomAuthor(string filePath)
@@ -726,54 +858,431 @@ namespace TrippyTerminal
             return 0;
         }
 
+        public static bool HasThemeOverride(string themeId)
+        {
+            if (string.IsNullOrWhiteSpace(themeId)) return false;
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> overrides = GetDict(state, "themeOverrides");
+            if (overrides == null) return false;
+            return GetDict(overrides, themeId.Trim().ToLowerInvariant()) != null;
+        }
+
+        public static ThemeVisualSettings GetThemeSettings(string themeId)
+        {
+            UserPreferences global = GetPreferences();
+            ThemeVisualSettings ts = ThemeVisualSettings.FromGlobalPrefs(global);
+            if (string.IsNullOrWhiteSpace(themeId)) return ts;
+
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> overrides = GetDict(state, "themeOverrides");
+            if (overrides == null) return ts;
+
+            Dictionary<string, object> td = GetDict(overrides, themeId.Trim().ToLowerInvariant());
+            if (td == null) return ts;
+
+            ts.BackgroundIntensity = ClampInt(GetInt(td, "backgroundIntensity", ts.BackgroundIntensity), 20, 100);
+            ts.BloomStrength = ClampInt(GetInt(td, "bloomStrength", ts.BloomStrength), 0, 100);
+            ts.CrtStrength = ClampInt(GetInt(td, "crtStrength", ts.CrtStrength), 0, 100);
+            ts.AnimationSpeed = ClampInt(GetInt(td, "animationSpeed", ts.AnimationSpeed), 10, 200);
+            ts.HueShift = ClampInt(GetInt(td, "hueShift", 0), 0, 360);
+            ts.Saturation = ClampInt(GetInt(td, "saturation", 100), 0, 200);
+
+            object v;
+            if (td.TryGetValue("textReadabilityMode", out v) && v != null)
+            {
+                ts.TextReadabilityMode = v.ToString().ToLowerInvariant() == "shadow" ? "shadow" : "off";
+            }
+            if (td.TryGetValue("wavyTextMode", out v) && v != null)
+            {
+                string wm = v.ToString().ToLowerInvariant();
+                ts.WavyTextMode = (wm == "on" || wm == "off") ? wm : "auto";
+            }
+            return ts;
+        }
+
+        public static void SaveThemeSettings(string themeId, ThemeVisualSettings ts)
+        {
+            if (string.IsNullOrWhiteSpace(themeId) || ts == null) return;
+            string key = themeId.Trim().ToLowerInvariant();
+            Directory.CreateDirectory(AppStateDir);
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> overrides = EnsureDict(state, "themeOverrides");
+            Dictionary<string, object> td = new Dictionary<string, object>();
+            td["textReadabilityMode"] = (ts.TextReadabilityMode == "shadow") ? "shadow" : "off";
+            td["backgroundIntensity"] = ClampInt(ts.BackgroundIntensity, 20, 100);
+            td["bloomStrength"] = ClampInt(ts.BloomStrength, 0, 100);
+            td["crtStrength"] = ClampInt(ts.CrtStrength, 0, 100);
+            td["animationSpeed"] = ClampInt(ts.AnimationSpeed, 10, 200);
+            td["wavyTextMode"] = ts.WavyTextMode ?? "auto";
+            td["hueShift"] = ClampInt(ts.HueShift, 0, 360);
+            td["saturation"] = ClampInt(ts.Saturation, 0, 200);
+            overrides[key] = td;
+            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
+
+            ThemeInfo theme = FindTheme(key);
+            if (theme != null && !string.IsNullOrEmpty(theme.ShaderFileName))
+            {
+                string shaderPath = Path.Combine(ShadersDir, theme.ShaderFileName);
+                SyncSingleShader(shaderPath, ts);
+            }
+            UserPreferences prefs = GetPreferences();
+            if (prefs.SyncVsCodeTerminal && key.Equals(GetActiveThemeId(), StringComparison.OrdinalIgnoreCase) && theme != null)
+            {
+                PatchVsCodeTerminals(theme, prefs);
+            }
+        }
+
+        public static void ClearThemeOverride(string themeId)
+        {
+            if (string.IsNullOrWhiteSpace(themeId)) return;
+            string key = themeId.Trim().ToLowerInvariant();
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> overrides = GetDict(state, "themeOverrides");
+            if (overrides != null && overrides.ContainsKey(key))
+            {
+                overrides.Remove(key);
+                state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
+            }
+            SyncShaderPreferences(GetPreferences());
+        }
+
+        public static void SyncSingleShader(string shaderPath, ThemeVisualSettings ts)
+        {
+            if (string.IsNullOrEmpty(shaderPath) || !File.Exists(shaderPath) || ts == null) return;
+            try
+            {
+                string fileName = Path.GetFileName(shaderPath);
+                int modeNum = ResolveModeNumberForShader(fileName, ts.TextReadabilityMode);
+                int wavyNum = ResolveWavyForShader(fileName, ts.WavyTextMode);
+                string bgVal = (ClampInt(ts.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+                string bloomVal = (ClampInt(ts.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+                string crtVal = (ClampInt(ts.CrtStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+                string speedVal = (ClampInt(ts.AnimationSpeed, 10, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+                string hueVal = ((ClampInt(ts.HueShift, 0, 360) % 360) / 360.0).ToString("0.000", CultureInfo.InvariantCulture);
+                string satVal = (ClampInt(ts.Saturation, 0, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+
+                string raw = File.ReadAllText(shaderPath, Encoding.ASCII);
+                string updated = PatchShaderDefines(raw, modeNum, bgVal, bloomVal, crtVal, wavyNum, speedVal, hueVal, satVal);
+                if (updated != raw)
+                {
+                    File.WriteAllText(shaderPath, updated, Encoding.ASCII);
+                }
+            }
+            catch { }
+        }
+
+        public static string PatchShaderDefines(string raw, int modeNum, string bgVal, string bloomVal, string crtVal, int wavyNum, string speedVal, string hueVal, string satVal)
+        {
+            string updated = raw;
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$", "#define TRIPPY_TEXT_MODE " + modeNum);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$", "#define TRIPPY_BG_INTENSITY " + bgVal);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_BLOOM_STRENGTH " + bloomVal);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_CRT_STRENGTH " + crtVal);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$", "#define TRIPPY_WAVY_TEXT " + wavyNum);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$", "#define TRIPPY_ANIM_SPEED " + speedVal);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_HUE_SHIFT\s+[0-9.-]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_HUE_SHIFT\s+[0-9.-]+\s*$", "#define TRIPPY_HUE_SHIFT " + hueVal);
+            if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_SAT_SCALE\s+[0-9.]+\s*$"))
+                updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_SAT_SCALE\s+[0-9.]+\s*$", "#define TRIPPY_SAT_SCALE " + satVal);
+            return updated;
+        }
+
+        private static string ResolveThemeIdForShaderFile(string fileName)
+        {
+            List<ThemeInfo> all = GetThemes();
+            foreach (ThemeInfo t in all)
+            {
+                if (!string.IsNullOrEmpty(t.ShaderFileName) &&
+                    t.ShaderFileName.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return t.Id;
+                }
+            }
+            return Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+        }
+
         public static void SyncShaderPreferences(UserPreferences prefs)
         {
             if (prefs == null || !Directory.Exists(ShadersDir)) return;
-            string bgVal = (ClampInt(prefs.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
-            string bloomVal = (ClampInt(prefs.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
-            string crtVal = (ClampInt(prefs.CrtStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
-            string speedVal = (ClampInt(prefs.AnimationSpeed, 10, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
-
             foreach (string file in Directory.GetFiles(ShadersDir, "*.hlsl"))
             {
-                try
+                string fileName = Path.GetFileName(file);
+                string themeId = ResolveThemeIdForShaderFile(fileName);
+                ThemeVisualSettings ts = GetThemeSettings(themeId);
+                SyncSingleShader(file, ts);
+            }
+        }
+
+        public static Color RotateColorHueSat(Color c, double hueDeg, double satPct)
+        {
+            double r = c.R / 255.0;
+            double g = c.G / 255.0;
+            double b = c.B / 255.0;
+
+            if (Math.Abs(hueDeg) > 0.1)
+            {
+                double ang = (hueDeg * Math.PI) / 180.0;
+                double cs = Math.Cos(ang);
+                double sn = Math.Sin(ang);
+                double k = 0.57735027;
+                double dot = k * (r + g + b);
+                double nr = r * cs + (k * b - k * g) * sn + k * dot * (1.0 - cs);
+                double ng = g * cs + (k * r - k * b) * sn + k * dot * (1.0 - cs);
+                double nb = b * cs + (k * g - k * r) * sn + k * dot * (1.0 - cs);
+                r = nr; g = ng; b = nb;
+            }
+
+            double sat = Math.Max(0.0, Math.Min(2.0, satPct / 100.0));
+            if (Math.Abs(sat - 1.0) > 0.001)
+            {
+                double gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                r = gray + (r - gray) * sat;
+                g = gray + (g - gray) * sat;
+                b = gray + (b - gray) * sat;
+            }
+
+            int ri = Math.Max(0, Math.Min(255, (int)Math.Round(r * 255.0)));
+            int gi = Math.Max(0, Math.Min(255, (int)Math.Round(g * 255.0)));
+            int bi = Math.Max(0, Math.Min(255, (int)Math.Round(b * 255.0)));
+            return Color.FromArgb(ri, gi, bi);
+        }
+
+        public static string SlugifyThemeName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "my-remix";
+            string s = name.Trim().ToLowerInvariant();
+            s = Regex.Replace(s, @"[^a-z0-9]+", "-").Trim('-');
+            if (s.Length == 0) s = "my-remix";
+            if (s.Length > 36) s = s.Substring(0, 36).TrimEnd('-');
+            return s;
+        }
+
+        public static string SaveRemixedTheme(ThemeInfo baseTheme, ThemeVisualSettings ts, string displayName, string author, string description, string exportDir)
+        {
+            if (baseTheme == null || string.IsNullOrEmpty(baseTheme.ShaderFileName))
+                throw new InvalidOperationException("No base shader selected.");
+
+            EnsureBuiltInAssets(false);
+            string baseShaderPath = Path.Combine(ShadersDir, baseTheme.ShaderFileName);
+            if (!File.Exists(baseShaderPath))
+                throw new FileNotFoundException("Base shader file not found: " + baseShaderPath);
+
+            string slug = SlugifyThemeName(displayName);
+            string safeAuthor = string.IsNullOrWhiteSpace(author) ? "toastyy" : author.Trim();
+            string safeDesc = string.IsNullOrWhiteSpace(description)
+                ? ("Custom Theme Studio remix of " + baseTheme.DisplayName)
+                : description.Trim();
+
+            string raw = File.ReadAllText(baseShaderPath, Encoding.ASCII);
+            int modeNum = ResolveModeNumberForShader(baseTheme.ShaderFileName, ts.TextReadabilityMode);
+            int wavyNum = ResolveWavyForShader(baseTheme.ShaderFileName, ts.WavyTextMode);
+            string bgVal = (ClampInt(ts.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string bloomVal = (ClampInt(ts.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string crtVal = (ClampInt(ts.CrtStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string speedVal = (ClampInt(ts.AnimationSpeed, 10, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string hueVal = ((ClampInt(ts.HueShift, 0, 360) % 360) / 360.0).ToString("0.000", CultureInfo.InvariantCulture);
+            string satVal = (ClampInt(ts.Saturation, 0, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+
+            string patched = PatchShaderDefines(raw, modeNum, bgVal, bloomVal, crtVal, wavyNum, speedVal, hueVal, satVal);
+            string header = "// Author: " + safeAuthor + "\r\n// Remixed with Trippy Terminal Theme Studio\r\n";
+            if (!patched.StartsWith("// Author:", StringComparison.OrdinalIgnoreCase))
+            {
+                // Insert author comment right after #define lines so #defines remain at top
+                patched = Regex.Replace(patched, @"(?m)^(#define\s+TRIPPY_SAT_SCALE\s+[0-9.]+\s*\r?\n)", "$1" + header);
+            }
+
+            Color c1 = RotateColorHueSat(baseTheme.PreviewColor1, ts.HueShift, ts.Saturation);
+            Color c2 = RotateColorHueSat(baseTheme.PreviewColor2, ts.HueShift, ts.Saturation);
+            Color c3 = RotateColorHueSat(baseTheme.PreviewColor3, ts.HueShift, ts.Saturation);
+            Color acc = RotateColorHueSat(baseTheme.AccentColor, ts.HueShift, ts.Saturation);
+
+            Dictionary<string, object> meta = new Dictionary<string, object>();
+            meta["id"] = slug;
+            meta["displayName"] = displayName.Trim();
+            meta["author"] = safeAuthor;
+            meta["description"] = safeDesc;
+            meta["background"] = baseTheme.BackgroundHex ?? "#10131C";
+            meta["accent"] = ColorToHex(acc);
+            meta["previewColors"] = new object[] { ColorToHex(c1), ColorToHex(c2), ColorToHex(c3) };
+            meta["aliases"] = new object[] { slug };
+            meta["baseTheme"] = baseTheme.Id;
+            meta["hueShift"] = ts.HueShift;
+            meta["saturation"] = ts.Saturation;
+            string metaJson = JsonHelper.PrettySerialize(meta);
+
+            if (!string.IsNullOrEmpty(exportDir))
+            {
+                Directory.CreateDirectory(exportDir);
+                string shaderOut = Path.Combine(exportDir, slug + ".hlsl");
+                string jsonOut = Path.Combine(exportDir, "theme.json");
+                File.WriteAllText(shaderOut, patched, Encoding.ASCII);
+                File.WriteAllText(jsonOut, metaJson, Utf8NoBom);
+                return exportDir;
+            }
+            else
+            {
+                Directory.CreateDirectory(ShadersDir);
+                string shaderOut = Path.Combine(ShadersDir, slug + ".hlsl");
+                string jsonOut = Path.Combine(ShadersDir, slug + ".json");
+                File.WriteAllText(shaderOut, patched, Encoding.ASCII);
+                File.WriteAllText(jsonOut, metaJson, Utf8NoBom);
+                SaveThemeSettings(slug, ts);
+                return slug;
+            }
+        }
+
+        public static bool IsCommunityThemeInstalled(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            string p = Path.Combine(ShadersDir, id.Trim().ToLowerInvariant() + ".hlsl");
+            return File.Exists(p);
+        }
+
+        public static List<CommunityThemeEntry> FetchCommunityThemes(out string error)
+        {
+            error = "";
+            List<CommunityThemeEntry> list = new List<CommunityThemeEntry>();
+            try
+            {
+                if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable())
                 {
-                    string fileName = Path.GetFileName(file);
-                    int modeNum = ResolveModeNumberForShader(fileName, prefs.TextReadabilityMode);
-                    int wavyNum = ResolveWavyForShader(fileName, prefs.WavyTextMode);
-                    string raw = File.ReadAllText(file, Encoding.ASCII);
-                    string updated = raw;
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$"))
+                    error = "Offline — connect to the internet to browse community themes.";
+                    return list;
+                }
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                string json;
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Encoding = Utf8NoBom;
+                    wc.Headers.Add("User-Agent", "TrippyTerminal/" + AppVersion);
+                    wc.Headers.Add("Cache-Control", "no-cache");
+                    json = wc.DownloadString(CommunityManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+                }
+                Dictionary<string, object> root = JsonHelper.ParseObject(json);
+                object themesObj;
+                if (root == null || !root.TryGetValue("themes", out themesObj))
+                {
+                    error = "Community manifest had no themes array.";
+                    return list;
+                }
+                object[] arr = themesObj as object[];
+                if (arr == null) return list;
+                foreach (object item in arr)
+                {
+                    Dictionary<string, object> d = item as Dictionary<string, object>;
+                    if (d == null) continue;
+                    CommunityThemeEntry e = new CommunityThemeEntry();
+                    object v;
+                    e.Id = (d.TryGetValue("id", out v) && v != null) ? v.ToString().Trim().ToLowerInvariant() : "";
+                    e.DisplayName = (d.TryGetValue("displayName", out v) && v != null) ? v.ToString().Trim() : e.Id;
+                    e.Author = (d.TryGetValue("author", out v) && v != null) ? v.ToString().Trim() : "community";
+                    e.Description = (d.TryGetValue("description", out v) && v != null) ? v.ToString().Trim() : "";
+                    e.BackgroundHex = (d.TryGetValue("background", out v) && v != null) ? v.ToString().Trim() : "#10131C";
+                    e.ShaderUrl = (d.TryGetValue("shaderUrl", out v) && v != null) ? v.ToString().Trim() : "";
+                    e.MetaUrl = (d.TryGetValue("metaUrl", out v) && v != null) ? v.ToString().Trim() : "";
+                    e.AccentColor = ParseHexColor((d.TryGetValue("accent", out v) && v != null) ? v.ToString() : null, Color.FromArgb(130, 220, 200));
+                    e.PreviewColor1 = Color.FromArgb(20, 24, 42);
+                    e.PreviewColor2 = Color.FromArgb(60, 120, 190);
+                    e.PreviewColor3 = Color.FromArgb(180, 90, 210);
+                    if (d.TryGetValue("previewColors", out v))
                     {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$", "#define TRIPPY_TEXT_MODE " + modeNum);
+                        object[] pc = v as object[];
+                        if (pc != null && pc.Length >= 3)
+                        {
+                            e.PreviewColor1 = ParseHexColor(pc[0] != null ? pc[0].ToString() : null, e.PreviewColor1);
+                            e.PreviewColor2 = ParseHexColor(pc[1] != null ? pc[1].ToString() : null, e.PreviewColor2);
+                            e.PreviewColor3 = ParseHexColor(pc[2] != null ? pc[2].ToString() : null, e.PreviewColor3);
+                        }
                     }
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$"))
+                    e.TagsText = "";
+                    if (d.TryGetValue("tags", out v))
                     {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BG_INTENSITY\s+[0-9.]+\s*$", "#define TRIPPY_BG_INTENSITY " + bgVal);
+                        object[] tags = v as object[];
+                        if (tags != null && tags.Length > 0)
+                        {
+                            List<string> tl = new List<string>();
+                            foreach (object t in tags) if (t != null) tl.Add("#" + t.ToString().Trim());
+                            e.TagsText = string.Join(" ", tl.ToArray());
+                        }
                     }
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$"))
+                    if (!string.IsNullOrEmpty(e.Id) && !string.IsNullOrEmpty(e.ShaderUrl))
                     {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_BLOOM_STRENGTH " + bloomVal);
-                    }
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$"))
-                    {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_CRT_STRENGTH " + crtVal);
-                    }
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$"))
-                    {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$", "#define TRIPPY_WAVY_TEXT " + wavyNum);
-                    }
-                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$"))
-                    {
-                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$", "#define TRIPPY_ANIM_SPEED " + speedVal);
-                    }
-                    if (updated != raw)
-                    {
-                        File.WriteAllText(file, updated, Encoding.ASCII);
+                        list.Add(e);
                     }
                 }
-                catch { }
             }
+            catch (Exception ex)
+            {
+                error = "Could not fetch community catalog: " + ex.Message;
+            }
+            return list;
+        }
+
+        public static void InstallCommunityTheme(CommunityThemeEntry entry)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.Id) || string.IsNullOrEmpty(entry.ShaderUrl))
+                throw new ArgumentException("Invalid community theme entry.");
+
+            Directory.CreateDirectory(ShadersDir);
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            using (WebClient wc = new WebClient())
+            {
+                wc.Encoding = Utf8NoBom;
+                wc.Headers.Add("User-Agent", "TrippyTerminal/" + AppVersion);
+                string hlsl = wc.DownloadString(entry.ShaderUrl + "?t=" + DateTime.UtcNow.Ticks);
+                string shaderDest = Path.Combine(ShadersDir, entry.Id + ".hlsl");
+                File.WriteAllText(shaderDest, hlsl, Encoding.ASCII);
+
+                string metaDest = Path.Combine(ShadersDir, entry.Id + ".json");
+                if (!string.IsNullOrEmpty(entry.MetaUrl))
+                {
+                    try
+                    {
+                        string meta = wc.DownloadString(entry.MetaUrl + "?t=" + DateTime.UtcNow.Ticks);
+                        File.WriteAllText(metaDest, meta, Utf8NoBom);
+                    }
+                    catch { WriteFallbackMeta(entry, metaDest); }
+                }
+                else
+                {
+                    WriteFallbackMeta(entry, metaDest);
+                }
+                SyncSingleShader(shaderDest, GetThemeSettings(entry.Id));
+            }
+        }
+
+        private static void WriteFallbackMeta(CommunityThemeEntry entry, string metaDest)
+        {
+            Dictionary<string, object> meta = new Dictionary<string, object>();
+            meta["id"] = entry.Id;
+            meta["displayName"] = entry.DisplayName;
+            meta["author"] = entry.Author;
+            meta["description"] = entry.Description;
+            meta["background"] = entry.BackgroundHex ?? "#10131C";
+            meta["accent"] = ColorToHex(entry.AccentColor);
+            meta["previewColors"] = new object[] { ColorToHex(entry.PreviewColor1), ColorToHex(entry.PreviewColor2), ColorToHex(entry.PreviewColor3) };
+            File.WriteAllText(metaDest, JsonHelper.PrettySerialize(meta), Utf8NoBom);
+        }
+
+        public static bool UninstallCustomTheme(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            string slug = id.Trim().ToLowerInvariant();
+            bool removed = false;
+            string hlsl = Path.Combine(ShadersDir, slug + ".hlsl");
+            string meta = Path.Combine(ShadersDir, slug + ".json");
+            if (File.Exists(hlsl)) { File.Delete(hlsl); removed = true; }
+            if (File.Exists(meta)) { try { File.Delete(meta); } catch { } }
+            ClearThemeOverride(slug);
+            return removed;
         }
 
         public static List<string> FindVsCodeSettingsPaths()
@@ -849,13 +1358,14 @@ namespace TrippyTerminal
             ExtractEmbeddedResource("trippy-vscode.js", Path.Combine(VsCodeAssetsDir, "trippy-vscode.js"), Utf8NoBom);
 
             string themeId = (theme != null && !string.IsNullOrEmpty(theme.Id)) ? theme.Id : "matrix-aurora";
+            ThemeVisualSettings ts = GetThemeSettings(themeId);
             string shaderFile = (theme != null && !string.IsNullOrEmpty(theme.ShaderFileName)) ? theme.ShaderFileName : "";
             string bgHex = (theme != null && !string.IsNullOrEmpty(theme.BackgroundHex)) ? theme.BackgroundHex : "#0A101D";
-            double intensity = (prefs != null ? ClampInt(prefs.BackgroundIntensity, 20, 100) : 85) / 100.0;
-            double crt = (prefs != null ? ClampInt(prefs.CrtStrength, 0, 100) : 45) / 100.0;
-            double bloom = (prefs != null ? ClampInt(prefs.BloomStrength, 0, 100) : 70) / 100.0;
-            double speed = (prefs != null ? ClampInt(prefs.AnimationSpeed, 10, 200) : 100) / 100.0;
-            bool wavy = (prefs != null) && (ResolveWavyForShader(shaderFile, prefs.WavyTextMode) == 1);
+            double intensity = ClampInt(ts.BackgroundIntensity, 20, 100) / 100.0;
+            double crt = ClampInt(ts.CrtStrength, 0, 100) / 100.0;
+            double bloom = ClampInt(ts.BloomStrength, 0, 100) / 100.0;
+            double speed = ClampInt(ts.AnimationSpeed, 10, 200) / 100.0;
+            bool wavy = (ResolveWavyForShader(shaderFile, ts.WavyTextMode) == 1);
 
             string cfgJson = "{\n"
                 + "  \"theme\": \"" + themeId + "\",\n"
@@ -864,6 +1374,8 @@ namespace TrippyTerminal
                 + "  \"crt\": " + crt.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
                 + "  \"bloom\": " + bloom.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
                 + "  \"speed\": " + speed.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  \"hue\": " + ClampInt(ts.HueShift, 0, 360).ToString(CultureInfo.InvariantCulture) + ",\n"
+                + "  \"sat\": " + ClampInt(ts.Saturation, 0, 200).ToString(CultureInfo.InvariantCulture) + ",\n"
                 + "  \"wavy\": " + (wavy ? "true" : "false") + "\n"
                 + "}\n";
 
@@ -1131,7 +1643,7 @@ namespace TrippyTerminal
             }
         }
 
-        private static void PatchWindowsTerminalVisualPrefs(UserPreferences prefs)
+        public static void PatchWindowsTerminalVisualPrefs(UserPreferences prefs)
         {
             string wtPath = FindWindowsTerminalSettingsPath();
             if (wtPath == null) return;

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-13",
+  "themes": [
+    {
+      "id": "rainy-lofi",
+      "displayName": "Rainy Lofi Window",
+      "author": "toastyy",
+      "description": "Late-night rainy window glass with sliding droplets over soft neon city bokeh lights",
+      "tags": ["lofi", "rain", "cozy", "city"],
+      "background": "#0B0D18",
+      "accent": "#66D9EF",
+      "previewColors": ["#131628", "#4278C8", "#E85D9A"],
+      "shaderUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/rainy-lofi.hlsl",
+      "metaUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/rainy-lofi.json"
+    },
+    {
+      "id": "biolum-abyss",
+      "displayName": "Bioluminescent Abyss",
+      "author": "toastyy",
+      "description": "Deep midnight ocean with pulsing glowing jellyfish, rising bubbles & faint surface light shafts",
+      "tags": ["ocean", "glow", "calm", "abyss"],
+      "background": "#040A14",
+      "accent": "#28F0D2",
+      "previewColors": ["#051428", "#0E8C9E", "#7C4DFF"],
+      "shaderUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/biolum-abyss.hlsl",
+      "metaUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/biolum-abyss.json"
+    },
+    {
+      "id": "storm-clouds",
+      "displayName": "Midnight Lightning Storm",
+      "author": "toastyy",
+      "description": "Rolling dark thunderclouds with occasional branching lightning flashes & illuminated storm glow",
+      "tags": ["storm", "lightning", "dark", "moody"],
+      "background": "#090B12",
+      "accent": "#8AB4FF",
+      "previewColors": ["#0E1322", "#2C3E68", "#A8CCFF"],
+      "shaderUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/storm-clouds.hlsl",
+      "metaUrl": "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/themes/storm-clouds.json"
+    }
+  ]
+}

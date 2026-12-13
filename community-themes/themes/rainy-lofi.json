@@ -1,0 +1,10 @@
+{
+  "id": "rainy-lofi",
+  "displayName": "Rainy Lofi Window",
+  "author": "toastyy",
+  "description": "Late-night rainy window glass with sliding droplets over soft neon city bokeh lights",
+  "background": "#0B0D18",
+  "accent": "#66D9EF",
+  "previewColors": ["#131628", "#4278C8", "#E85D9A"],
+  "aliases": ["rain", "lofi", "rainy-lofi"]
+}

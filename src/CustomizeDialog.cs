@@ -8,8 +8,11 @@ namespace TrippyTerminal
 {
     public class CustomizeDialog : Form
     {
+        private CheckBox chkPerTheme;
         private CheckBox chkTextShadow;
         private ComboBox cmbWavy;
+        private string targetThemeId;
+        private string targetThemeLabel;
         private TrackBar trkIntensity;
         private Label lblIntensityVal;
         private TrackBar trkCrt;
@@ -39,8 +42,15 @@ namespace TrippyTerminal
             "off  :: disabled"
         };
 
-        public CustomizeDialog()
+        public CustomizeDialog() : this(ThemeManager.GetActiveThemeId()) { }
+
+        public CustomizeDialog(string themeId)
         {
+            targetThemeId = string.IsNullOrWhiteSpace(themeId) ? ThemeManager.GetActiveThemeId() : themeId.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(targetThemeId) || targetThemeId == "default") targetThemeId = "matrix-aurora";
+            ThemeInfo ti = ThemeManager.FindTheme(targetThemeId);
+            targetThemeLabel = (ti != null) ? ti.DisplayName : targetThemeId;
+
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
             this.ClientSize = UiTheme.Sz(680, 704);
@@ -73,7 +83,15 @@ namespace TrippyTerminal
             Panel cardVis = UiTheme.CreateCard(20, 72, 640, 428);
             this.Controls.Add(cardVis);
 
-            cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_speed_&_crt", 16, 10, 600));
+            cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_speed_&_crt", 16, 10, 260));
+
+            chkPerTheme = UiTheme.CreateCheck("per_theme (" + targetThemeLabel + ")", 284, 8, 340, 22, true, UiTheme.Surface, UiTheme.LofiPeach);
+            chkPerTheme.Font = UiTheme.Mono(7.8f, FontStyle.Bold);
+            chkPerTheme.CheckedChanged += delegate
+            {
+                LoadVisualSliders();
+            };
+            cardVis.Controls.Add(chkPerTheme);
 
             // Row 1: Text Visibility Shadow checkbox + Wavy Text dropdown
             AddSmallLabel(cardVis, "text_visibility (optional):", 16, 36, 296);
@@ -187,11 +205,20 @@ namespace TrippyTerminal
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
-                UserPreferences def = new UserPreferences();
-                def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
-                LoadFromPrefs(def);
-                ThemeManager.ApplyPreferencesLive(def);
-                ShowFeedback("[ok] restored defaults (speed=100%, crt=45%, text_shadow=off).", false);
+                if (chkPerTheme.Checked)
+                {
+                    ThemeManager.ClearThemeOverride(targetThemeId);
+                    LoadFromPrefs(ThemeManager.GetPreferences());
+                    ShowFeedback("[ok] cleared per-theme overrides for " + targetThemeLabel + " (reverted to global defaults).", false);
+                }
+                else
+                {
+                    UserPreferences def = new UserPreferences();
+                    def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
+                    LoadFromPrefs(def);
+                    ThemeManager.ApplyPreferencesLive(def);
+                    ShowFeedback("[ok] restored global defaults (speed=100%, crt=45%, text_shadow=off).", false);
+                }
             };
             this.Controls.Add(btnReset);
 
@@ -290,14 +317,18 @@ namespace TrippyTerminal
             valLabel = vl;
         }
 
-        private void LoadFromPrefs(UserPreferences prefs)
+        private void LoadVisualSliders()
         {
-            chkTextShadow.Checked = (prefs.TextReadabilityMode == "shadow");
+            ThemeVisualSettings ts = chkPerTheme.Checked
+                ? ThemeManager.GetThemeSettings(targetThemeId)
+                : ThemeVisualSettings.FromGlobalPrefs(ThemeManager.GetPreferences());
+
+            chkTextShadow.Checked = (ts.TextReadabilityMode == "shadow");
 
             int wavyIdx = 0;
             for (int i = 0; i < WavyIds.Length; i++)
             {
-                if (WavyIds[i].Equals(prefs.WavyTextMode, StringComparison.OrdinalIgnoreCase))
+                if (WavyIds[i].Equals(ts.WavyTextMode, StringComparison.OrdinalIgnoreCase))
                 {
                     wavyIdx = i;
                     break;
@@ -305,18 +336,24 @@ namespace TrippyTerminal
             }
             cmbWavy.SelectedIndex = wavyIdx;
 
-            trkIntensity.Value = Math.Max(trkIntensity.Minimum, Math.Min(trkIntensity.Maximum, prefs.BackgroundIntensity));
+            trkIntensity.Value = Math.Max(trkIntensity.Minimum, Math.Min(trkIntensity.Maximum, ts.BackgroundIntensity));
             lblIntensityVal.Text = trkIntensity.Value + "%";
-            trkCrt.Value = Math.Max(trkCrt.Minimum, Math.Min(trkCrt.Maximum, prefs.CrtStrength));
+            trkCrt.Value = Math.Max(trkCrt.Minimum, Math.Min(trkCrt.Maximum, ts.CrtStrength));
             lblCrtVal.Text = trkCrt.Value + "%";
-            trkBloom.Value = Math.Max(trkBloom.Minimum, Math.Min(trkBloom.Maximum, prefs.BloomStrength));
+            trkBloom.Value = Math.Max(trkBloom.Minimum, Math.Min(trkBloom.Maximum, ts.BloomStrength));
             lblBloomVal.Text = trkBloom.Value + "%";
+            trkSpeed.Value = Math.Max(trkSpeed.Minimum, Math.Min(trkSpeed.Maximum, ts.AnimationSpeed));
+            lblSpeedVal.Text = trkSpeed.Value + "%";
+        }
+
+        private void LoadFromPrefs(UserPreferences prefs)
+        {
+            LoadVisualSliders();
+
             trkOpacity.Value = Math.Max(trkOpacity.Minimum, Math.Min(trkOpacity.Maximum, prefs.WindowOpacity));
             lblOpacityVal.Text = trkOpacity.Value + "%";
             trkFontSize.Value = Math.Max(trkFontSize.Minimum, Math.Min(trkFontSize.Maximum, prefs.FontSize));
             lblFontVal.Text = trkFontSize.Value + " pt";
-            trkSpeed.Value = Math.Max(trkSpeed.Minimum, Math.Min(trkSpeed.Maximum, prefs.AnimationSpeed));
-            lblSpeedVal.Text = trkSpeed.Value + "%";
             chkAcrylic.Checked = prefs.UseAcrylic;
             chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
             chkHideBanner.Checked = prefs.HidePowerShellBanner;
@@ -328,22 +365,48 @@ namespace TrippyTerminal
         private void ApplyCurrent()
         {
             UserPreferences prefs = ThemeManager.GetPreferences();
-            prefs.TextReadabilityMode = chkTextShadow.Checked ? "shadow" : "off";
             int wIdx = cmbWavy.SelectedIndex;
-            prefs.WavyTextMode = (wIdx >= 0 && wIdx < WavyIds.Length) ? WavyIds[wIdx] : "auto";
-            prefs.BackgroundIntensity = trkIntensity.Value;
-            prefs.CrtStrength = trkCrt.Value;
-            prefs.BloomStrength = trkBloom.Value;
+            string wavyMode = (wIdx >= 0 && wIdx < WavyIds.Length) ? WavyIds[wIdx] : "auto";
+            string readMode = chkTextShadow.Checked ? "shadow" : "off";
+
             prefs.WindowOpacity = trkOpacity.Value;
             prefs.FontSize = trkFontSize.Value;
-            prefs.AnimationSpeed = trkSpeed.Value;
             prefs.UseAcrylic = chkAcrylic.Checked;
             prefs.SlimEdgesNoScrollbar = chkSlimEdges.Checked;
             prefs.HidePowerShellBanner = chkHideBanner.Checked;
             prefs.SyncVsCodeTerminal = chkVsCode.Checked;
             prefs.VsCodeAnimatedVisuals = chkVsCodeAnim.Checked;
             prefs.AutoUpdateOnLaunch = chkAutoUpdate.Checked;
-            ThemeManager.ApplyPreferencesLive(prefs);
+
+            if (chkPerTheme.Checked)
+            {
+                // Preserve existing HueShift & Saturation from Theme Studio while updating per-theme sliders!
+                ThemeVisualSettings existing = ThemeManager.GetThemeSettings(targetThemeId);
+                existing.TextReadabilityMode = readMode;
+                existing.WavyTextMode = wavyMode;
+                existing.BackgroundIntensity = trkIntensity.Value;
+                existing.CrtStrength = trkCrt.Value;
+                existing.BloomStrength = trkBloom.Value;
+                existing.AnimationSpeed = trkSpeed.Value;
+                ThemeManager.SavePreferences(prefs);
+                ThemeManager.SaveThemeSettings(targetThemeId, existing);
+                ThemeManager.PatchWindowsTerminalVisualPrefs(prefs);
+                if (prefs.SyncVsCodeTerminal)
+                {
+                    ThemeInfo active = ThemeManager.FindTheme(ThemeManager.GetActiveThemeId());
+                    if (active != null) ThemeManager.PatchVsCodeTerminals(active, prefs);
+                }
+            }
+            else
+            {
+                prefs.TextReadabilityMode = readMode;
+                prefs.WavyTextMode = wavyMode;
+                prefs.BackgroundIntensity = trkIntensity.Value;
+                prefs.CrtStrength = trkCrt.Value;
+                prefs.BloomStrength = trkBloom.Value;
+                prefs.AnimationSpeed = trkSpeed.Value;
+                ThemeManager.ApplyPreferencesLive(prefs);
+            }
         }
 
         private void BtnCheckNow_Click(object sender, EventArgs e)

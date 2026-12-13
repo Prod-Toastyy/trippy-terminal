@@ -1,0 +1,10 @@
+{
+  "id": "storm-clouds",
+  "displayName": "Midnight Lightning Storm",
+  "author": "toastyy",
+  "description": "Rolling dark thunderclouds with occasional branching lightning flashes & illuminated storm glow",
+  "background": "#090B12",
+  "accent": "#8AB4FF",
+  "previewColors": ["#0E1322", "#2C3E68", "#A8CCFF"],
+  "aliases": ["storm", "lightning", "storm-clouds"]
+}

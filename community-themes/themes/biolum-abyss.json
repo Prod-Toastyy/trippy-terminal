@@ -1,0 +1,10 @@
+{
+  "id": "biolum-abyss",
+  "displayName": "Bioluminescent Abyss",
+  "author": "toastyy",
+  "description": "Deep midnight ocean with pulsing glowing jellyfish, rising bubbles & faint surface light shafts",
+  "background": "#040A14",
+  "accent": "#28F0D2",
+  "previewColors": ["#051428", "#0E8C9E", "#7C4DFF"],
+  "aliases": ["abyss", "jellyfish", "biolum-abyss"]
+}
