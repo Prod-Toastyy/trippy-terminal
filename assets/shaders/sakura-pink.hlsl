@@ -1,4 +1,4 @@
-#define TRIPPY_TEXT_MODE 0
+#define TRIPPY_TEXT_MODE 1
 #define TRIPPY_BG_INTENSITY 0.85
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
@@ -95,26 +95,95 @@ float3 applyCrtScanlines(float3 color, float2 uv) {
     return color * scan * vig;
 }
 
-// Readability modes: 0 = Off (default), 1 = Clean crisp dark drop-shadow behind each letter
+// Readability modes: 0 = Off, 1 = Smart text-only drop-shadow (skips CLI dividers, pixel-art & TUI panels)
 float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, float3 themeOutline, out float boxInside) {
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    float2 px = max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
+    float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
+    float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
-    float2 offs[5] = {
-        float2(-1.3, 0.0), float2(1.3, 0.0), float2(0.0, -1.3),
-        float2(0.0, 1.3), float2(-1.6, -1.6)
-    };
-    [unroll]
-    for (int i = 0; i < 5; i++) {
-        float3 s = shaderTexture.Sample(samplerState, uv + offs[i] * px).rgb;
-        float dBg = length(s - Background.rgb);
-        float sl = dot(s, float3(0.299, 0.587, 0.114));
-        shadow = max(shadow, smoothstep(0.07, 0.19, max(dBg * 0.85, sl - 0.11)));
+
+    if (isOwnBg > 0.01) {
+        float bgL = dot(Background.rgb, float3(0.299, 0.587, 0.114));
+        float2 px = max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+        float2 dirs[5] = {
+            float2(-1.0, 0.0), float2(1.0, 0.0), float2(0.0, -1.0),
+            float2(0.0, 1.0), float2(-1.0, -1.0)
+        };
+        float dists[5] = { 1.25, 1.25, 1.25, 1.25, 1.25 };
+
+        [unroll]
+        for (int i = 0; i < 5; i++) {
+            float2 d = dirs[i];
+            float2 p1 = uv + d * dists[i] * px;
+            float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
+            float sl = dot(s, float3(0.299, 0.587, 0.114));
+            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
+            float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
+            if (ink > 0.01) {
+                // Reject solid filled blocks / pixel-art / banners / big emojis:
+                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
+                float2 dn = normalize(d);
+                float2 perp = float2(-dn.y, dn.x);
+                float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
+                float3 bB = shaderTexture.SampleLevel(samplerState, p1 + dn * 6.2 * px, 0).rgb;
+                float3 bC = shaderTexture.SampleLevel(samplerState, p1 + (dn * 3.2 + perp * 3.0) * px, 0).rgb;
+                float3 bD = shaderTexture.SampleLevel(samplerState, p1 + (dn * 3.2 - perp * 3.0) * px, 0).rgb;
+                float fA = smoothstep(0.04, 0.12, max(length(bA - Background.rgb), dot(bA, float3(0.299, 0.587, 0.114)) - bgL));
+                float fB = smoothstep(0.04, 0.12, max(length(bB - Background.rgb), dot(bB, float3(0.299, 0.587, 0.114)) - bgL));
+                float fC = smoothstep(0.04, 0.12, max(length(bC - Background.rgb), dot(bC, float3(0.299, 0.587, 0.114)) - bgL));
+                float fD = smoothstep(0.04, 0.12, max(length(bD - Background.rgb), dot(bD, float3(0.299, 0.587, 0.114)) - bgL));
+                float isSolid = fA * fB * fC * fD;
+                shadow = max(shadow, ink * (1.0 - isSolid));
+            }
+        }
+
+        if (shadow > 0.01) {
+            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
+            float hRule = 0.0;
+            float rOffs[2] = { -1.25, 1.25 };
+            [unroll]
+            for (int r = 0; r < 2; r++) {
+                float2 rp = uv + float2(0.0, rOffs[r] * px.y);
+                float3 hl1 = shaderTexture.SampleLevel(samplerState, rp + float2(-8.0 * px.x, 0.0), 0).rgb;
+                float3 hl2 = shaderTexture.SampleLevel(samplerState, rp + float2(-16.0 * px.x, 0.0), 0).rgb;
+                float3 hl3 = shaderTexture.SampleLevel(samplerState, rp + float2(-24.0 * px.x, 0.0), 0).rgb;
+                float3 hr1 = shaderTexture.SampleLevel(samplerState, rp + float2(8.0 * px.x, 0.0), 0).rgb;
+                float3 hr2 = shaderTexture.SampleLevel(samplerState, rp + float2(16.0 * px.x, 0.0), 0).rgb;
+                float3 hr3 = shaderTexture.SampleLevel(samplerState, rp + float2(24.0 * px.x, 0.0), 0).rgb;
+                float ml = min(min(length(hl1 - Background.rgb), length(hl2 - Background.rgb)), length(hl3 - Background.rgb));
+                float mr = min(min(length(hr1 - Background.rgb), length(hr2 - Background.rgb)), length(hr3 - Background.rgb));
+                float both = smoothstep(0.07, 0.16, min(ml, mr));
+                float3 hl4 = shaderTexture.SampleLevel(samplerState, rp + float2(-32.0 * px.x, 0.0), 0).rgb;
+                float3 hr4 = shaderTexture.SampleLevel(samplerState, rp + float2(32.0 * px.x, 0.0), 0).rgb;
+                float oneSide = smoothstep(0.07, 0.16, max(min(ml, length(hl4 - Background.rgb)), min(mr, length(hr4 - Background.rgb))));
+                hRule = max(hRule, max(both, oneSide));
+            }
+
+            // Reject continuous vertical CLI box borders
+            float vRule = 0.0;
+            [unroll]
+            for (int c = 0; c < 2; c++) {
+                float2 cp = uv + float2(rOffs[c] * px.x, 0.0);
+                float3 vu1 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, -9.0 * px.y), 0).rgb;
+                float3 vu2 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, -18.0 * px.y), 0).rgb;
+                float3 vu3 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, -27.0 * px.y), 0).rgb;
+                float3 vd1 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, 9.0 * px.y), 0).rgb;
+                float3 vd2 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, 18.0 * px.y), 0).rgb;
+                float3 vd3 = shaderTexture.SampleLevel(samplerState, cp + float2(0.0, 27.0 * px.y), 0).rgb;
+                float mu = min(min(length(vu1 - Background.rgb), length(vu2 - Background.rgb)), length(vu3 - Background.rgb));
+                float md = min(min(length(vd1 - Background.rgb), length(vd2 - Background.rgb)), length(vd3 - Background.rgb));
+                vRule = max(vRule, smoothstep(0.07, 0.16, max(mu, md)));
+            }
+
+            shadow *= isOwnBg * (1.0 - max(hRule, vRule));
+        }
     }
+
     boxInside = shadow * 0.65;
-    return lerp(baseColor + scene * bgMask, float3(0.01, 0.01, 0.015), shadow * bgMask * 0.92);
+    return lerp(baseColor + scene * bgMask, float3(0.01, 0.01, 0.015), shadow * bgMask * 0.90);
 #else
     return baseColor + scene * bgMask;
 #endif

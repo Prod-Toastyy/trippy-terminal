@@ -46,7 +46,7 @@ namespace TrippyTerminal
     {
         public bool AutoUpdateOnLaunch;
         public bool StylizedStatusBar;
-        public string TextReadabilityMode; // "off" (default), "shadow"
+        public string TextReadabilityMode; // "shadow" (default), "off"
         public int BackgroundIntensity;    // 20..100
         public int BloomStrength;          // 0..100
         public int CrtStrength;            // 0..100
@@ -63,7 +63,7 @@ namespace TrippyTerminal
         {
             AutoUpdateOnLaunch = true;
             StylizedStatusBar = true;
-            TextReadabilityMode = "off";
+            TextReadabilityMode = "shadow";
             BackgroundIntensity = 85;
             BloomStrength = 70;
             CrtStrength = 45;
@@ -106,8 +106,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.12.2";
-        public const string AssetsVersion = "2.12.2";
+        public const string AppVersion = "2.13.0";
+        public const string AssetsVersion = "2.13.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -570,11 +570,11 @@ namespace TrippyTerminal
             if (state.TryGetValue("textReadabilityMode", out modeObj) && modeObj != null)
             {
                 string m = modeObj.ToString().ToLowerInvariant();
-                prefs.TextReadabilityMode = (m == "shadow") ? "shadow" : "off";
+                prefs.TextReadabilityMode = (m == "off") ? "off" : "shadow";
             }
             else
             {
-                prefs.TextReadabilityMode = "off";
+                prefs.TextReadabilityMode = "shadow";
             }
 
             object wavyObj;
@@ -696,14 +696,14 @@ namespace TrippyTerminal
         public static void SetTextBoxesEnabled(bool enabled)
         {
             UserPreferences prefs = GetPreferences();
-            prefs.TextReadabilityMode = enabled ? "auto" : "off";
+            prefs.TextReadabilityMode = enabled ? "shadow" : "off";
             ApplyPreferencesLive(prefs);
         }
 
         private static int ResolveModeNumberForShader(string fileName, string modeStr)
         {
-            string m = (modeStr ?? "off").ToLowerInvariant();
-            return (m == "shadow") ? 1 : 0;
+            string m = (modeStr ?? "shadow").ToLowerInvariant();
+            return (m == "off") ? 0 : 1;
         }
 
         private static int ResolveWavyForShader(string fileName, string wavyMode)

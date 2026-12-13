@@ -8,7 +8,7 @@ namespace TrippyTerminal
 {
     public class CustomizeDialog : Form
     {
-        private ComboBox cmbReadability;
+        private CheckBox chkTextShadow;
         private ComboBox cmbWavy;
         private TrackBar trkIntensity;
         private Label lblIntensityVal;
@@ -28,13 +28,6 @@ namespace TrippyTerminal
         private CheckBox chkAutoUpdate;
         private Button btnCheckNow;
         private Label lblFeedback;
-
-        private static readonly string[] ModeIds = new string[] { "off", "shadow" };
-        private static readonly string[] ModeLabels = new string[]
-        {
-            "off    :: pure shader (default)",
-            "shadow :: clean dark shadow"
-        };
 
         private static readonly string[] WavyIds = new string[] { "auto", "on", "off" };
         private static readonly string[] WavyLabels = new string[]
@@ -80,10 +73,10 @@ namespace TrippyTerminal
 
             cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_crt_&_readability", 16, 10, 600));
 
-            // Row 1: Readability dropdown + Wavy Text dropdown
-            AddSmallLabel(cardVis, "text_readability:", 16, 36, 290);
-            cmbReadability = CreateDropdown(16, 56, 296, ModeLabels);
-            cardVis.Controls.Add(cmbReadability);
+            // Row 1: Text Visibility Shadow checkbox + Wavy Text dropdown
+            AddSmallLabel(cardVis, "text_visibility (skips cli ui/art):", 16, 36, 296);
+            chkTextShadow = UiTheme.CreateCheck("clean_text_shadow (default on)", 16, 56, 296, 26, true, UiTheme.Surface, UiTheme.LofiMint);
+            cardVis.Controls.Add(chkTextShadow);
 
             AddSmallLabel(cardVis, "wavy_text (side-to-side):", 328, 36, 296);
             cmbWavy = CreateDropdown(328, 56, 296, WavyLabels);
@@ -211,7 +204,7 @@ namespace TrippyTerminal
                 def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
                 LoadFromPrefs(def);
                 ThemeManager.ApplyPreferencesLive(def);
-                ShowFeedback("[ok] restored defaults (readability=off, crt=45%, wavy=auto).", false);
+                ShowFeedback("[ok] restored defaults (text_shadow=on, crt=45%, wavy=auto).", false);
             };
             this.Controls.Add(btnReset);
 
@@ -305,7 +298,7 @@ namespace TrippyTerminal
 
         private void LoadFromPrefs(UserPreferences prefs)
         {
-            cmbReadability.SelectedIndex = (prefs.TextReadabilityMode == "shadow") ? 1 : 0;
+            chkTextShadow.Checked = (prefs.TextReadabilityMode != "off");
 
             int wavyIdx = 0;
             for (int i = 0; i < WavyIds.Length; i++)
@@ -339,7 +332,7 @@ namespace TrippyTerminal
         private void ApplyCurrent()
         {
             UserPreferences prefs = ThemeManager.GetPreferences();
-            prefs.TextReadabilityMode = (cmbReadability.SelectedIndex == 1) ? "shadow" : "off";
+            prefs.TextReadabilityMode = chkTextShadow.Checked ? "shadow" : "off";
             int wIdx = cmbWavy.SelectedIndex;
             prefs.WavyTextMode = (wIdx >= 0 && wIdx < WavyIds.Length) ? WavyIds[wIdx] : "auto";
             prefs.BackgroundIntensity = trkIntensity.Value;

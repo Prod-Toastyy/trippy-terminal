@@ -95,7 +95,7 @@ namespace TrippyTerminal
                     Console.WriteLine("Version: v" + ThemeManager.AppVersion);
                     Console.WriteLine("Active theme: " + ThemeManager.GetActiveThemeId());
                     Console.WriteLine("Stylized status bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
-                    Console.WriteLine("Frosted text boxes: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
+                    Console.WriteLine("Text visibility shadow: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
                     Console.WriteLine("JetBrainsMono Nerd Font: " + (ThemeManager.IsNerdFontInstalled() ? "Installed" : "Not installed"));
                     return 0;
                 }
@@ -106,7 +106,7 @@ namespace TrippyTerminal
                     if (args.Length < 2)
                     {
                         Console.WriteLine("Text readability mode: " + prefs.TextReadabilityMode);
-                        Console.WriteLine("Usage: trippy shadow off | shadow");
+                        Console.WriteLine("Usage: trippy shadow on | off");
                         return 0;
                     }
                     string mode = args[1].Trim().ToLowerInvariant();
