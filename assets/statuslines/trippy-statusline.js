@@ -1,25 +1,47 @@
 // Trippy Terminal Unified Live Statusline (Claude Code + Antigravity / Gemini CLI)
-// Reads activeTheme live from ~/.trippy-terminal/state.json (or optional CLI arg override)
-// Output format:
+// Reads activeTheme & statusBarWidgets live from ~/.trippy-terminal/state.json on every redraw!
+// Default output format:
 //   ⟦📁 dark_tides 🌿 branch⟧ ✧ ⟦🧊 ●●○○○○○○○○ 20%⟧ ⋆ ⟦🤖 Opus 5.5⟧ ˚ ⟦⏳ 5h 89%⟧ ❀ ⟦💸 ~$4.01⟧
 const fs = require('fs');
 const path = require('path');
 
 const home = process.env.USERPROFILE || process.env.HOME || '';
 
-function resolveActiveTheme() {
-  const arg = (process.argv[2] || '').trim().toLowerCase();
-  if (arg && arg !== 'auto') return arg;
+function readTrippyState() {
   try {
     const statePath = path.join(home, '.trippy-terminal', 'state.json');
     if (fs.existsSync(statePath)) {
-      const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-      if (state && typeof state.activeTheme === 'string' && state.activeTheme && state.activeTheme !== 'default') {
-        return state.activeTheme.toLowerCase();
-      }
+      return JSON.parse(fs.readFileSync(statePath, 'utf8')) || {};
     }
   } catch {}
+  return {};
+}
+
+function resolveActiveTheme(state) {
+  const arg = (process.argv[2] || '').trim().toLowerCase();
+  if (arg && arg !== 'auto') return arg;
+  if (state && typeof state.activeTheme === 'string' && state.activeTheme && state.activeTheme !== 'default') {
+    return state.activeTheme.toLowerCase();
+  }
   return 'trippy-aurora';
+}
+
+function resolveWidgets(state) {
+  const w = (state && state.statusBarWidgets && typeof state.statusBarWidgets === 'object')
+    ? state.statusBarWidgets
+    : {};
+  const flag = (k, def) => (typeof w[k] === 'boolean' ? w[k] : def);
+  return {
+    folder: flag('folder', true),
+    branch: flag('branch', true),
+    contextBar: flag('contextBar', true),
+    contextEmoji: flag('contextEmoji', true),
+    model: flag('model', true),
+    rateLimit5h: flag('rateLimit5h', true),
+    cost: flag('cost', true),
+    clock: flag('clock', false),
+    sparkles: flag('sparkles', true),
+  };
 }
 
 const THEMES = {
@@ -174,17 +196,17 @@ function extractFiveHourPct(data) {
   if (Array.isArray(rl)) {
     const fh = rl.find(r => r && (r.kind === 'five_hour' || r.window === '5h' || r.name === 'five_hour'));
     if (fh != null) {
-      const v = Number(fh.percentUsed ?? fh.used_percentage ?? fh.percent_used);
-      if (Number.isFinite(v)) return Math.round(v);
+      const v = Number(fh.percentUsed ?? fh.used_percentage ?? fh.percent_used ?? fh.utilization);
+      if (Number.isFinite(v)) return Math.round(v <= 1 && v > 0 && fh.utilization != null ? v * 100 : v);
     }
   } else if (rl && typeof rl === 'object') {
     const fh = rl.five_hour || rl['5h'] || rl.fiveHour;
     if (fh && typeof fh === 'object') {
-      const v = Number(fh.used_percentage ?? fh.percentUsed ?? fh.percent_used);
-      if (Number.isFinite(v)) return Math.round(v);
+      const v = Number(fh.used_percentage ?? fh.percentUsed ?? fh.percent_used ?? fh.utilization);
+      if (Number.isFinite(v)) return Math.round(v <= 1 && v > 0 && fh.utilization != null ? v * 100 : v);
     }
   }
-  const direct = Number(data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage);
+  const direct = Number(data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage ?? data.five_hour?.used_percentage);
   if (Number.isFinite(direct)) return Math.round(direct);
   return null;
 }
@@ -203,12 +225,14 @@ process.stdin.on('end', () => {
   let data = {};
   try { data = raw.trim() ? JSON.parse(raw) : {}; } catch {}
 
-  const themeId = resolveActiveTheme();
+  const state = readTrippyState();
+  const themeId = resolveActiveTheme(state);
+  const widgets = resolveWidgets(state);
   const cfg = THEMES[themeId] || THEMES['trippy-aurora'];
 
   const cwdFull = data.cwd || data.workspace?.current_dir || process.cwd();
   const folder = path.basename(cwdFull) || cwdFull;
-  const branch = getGitBranch(cwdFull);
+  const branch = widgets.branch ? getGitBranch(cwdFull) : '';
 
   const ctx = data.context_window || data.usage?.context || {};
   let pct = Number(ctx.used_percentage ?? ctx.percent);
@@ -244,51 +268,69 @@ process.stdin.on('end', () => {
   const base = (Date.now() / 5500) % 1;
 
   const box = (content, phase) => `${fg(phase)}\u27E6${content}${fg(phase + 0.14)}\u27E7${reset}`;
+  const boxes = [];
 
-  // 1. Folder + Git Branch
-  const dirPart = branch
-    ? `\u{1F4C1} ${fg(base + 0.04)}${folder} \u{1F33F} ${fg(base + 0.14)}${branch}`
-    : `\u{1F4C1} ${fg(base + 0.06)}${folder}`;
-  const boxDir = box(dirPart, base);
-
-  // 2. Context Bar + Clever Theme-Specific Progressing Emoji
-  const stageIdx = pct < 5 ? 0 : pct < 50 ? 1 : pct < 90 ? 2 : 3;
-  const pool = cfg.stages[stageIdx];
-  const step = pct < 5 ? Math.floor(Date.now() / 60000) : Math.floor(pct / 5);
-  const ctxEmoji = pool[step % pool.length];
-
-  const totalDots = 10;
-  const filled = Math.round((pct / 100) * totalDots);
-  let dots = '';
-  for (let i = 0; i < totalDots; i++) {
-    dots += i < filled ? `${fg(base + 0.25 + i * 0.045)}\u25CF` : `${dim}\u25CB`;
+  // 1. Folder & Git Branch
+  if (widgets.folder || branch) {
+    const pieces = [];
+    if (widgets.folder) pieces.push(`\u{1F4C1} ${fg(base + 0.04)}${folder}`);
+    if (branch) pieces.push(`\u{1F33F} ${fg(base + 0.14)}${branch}`);
+    boxes.push(box(pieces.join(' '), base));
   }
-  const boxCtx = box(`${ctxEmoji} ${dots} ${fg(base + 0.42)}${pct}%`, base + 0.24);
+
+  // 2. Context Bar + Progressing Emoji
+  if (widgets.contextBar) {
+    const stageIdx = pct < 5 ? 0 : pct < 50 ? 1 : pct < 90 ? 2 : 3;
+    const pool = cfg.stages[stageIdx];
+    const step = pct < 5 ? Math.floor(Date.now() / 60000) : Math.floor(pct / 5);
+    const ctxEmoji = pool[step % pool.length];
+
+    const totalDots = 10;
+    const filled = Math.round((pct / 100) * totalDots);
+    let dots = '';
+    for (let i = 0; i < totalDots; i++) {
+      dots += i < filled ? `${fg(base + 0.25 + i * 0.045)}\u25CF` : `${dim}\u25CB`;
+    }
+    const prefix = widgets.contextEmoji ? `${ctxEmoji} ` : '';
+    boxes.push(box(`${prefix}${dots} ${fg(base + 0.42)}${pct}%`, base + 0.24));
+  }
 
   // 3. Model
-  const boxModel = box(`\u{1F916} ${fg(base + 0.56)}${model}`, base + 0.50);
-
-  // 4. 5h Rate Limit (or Clock fallback if CLI does not pass rate limits)
-  let boxTimeOrLimit;
-  if (fiveHourPct !== null) {
-    boxTimeOrLimit = box(`\u23F3 ${fg(base + 0.72)}5h ${fiveHourPct}%`, base + 0.68);
-  } else {
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    boxTimeOrLimit = box(`\u{1F552} ${fg(base + 0.72)}${hhmm}`, base + 0.68);
+  if (widgets.model) {
+    boxes.push(box(`\u{1F916} ${fg(base + 0.56)}${model}`, base + 0.50));
   }
 
-  // 5. Session Cost (when available)
-  const boxes = [boxDir, boxCtx, boxModel, boxTimeOrLimit];
-  if (usdStr !== null) {
+  // 4. 5h Rate Limit (default ON — never replaced by clock!)
+  if (widgets.rateLimit5h) {
+    const pctText = fiveHourPct !== null ? `${fiveHourPct}%` : '--%';
+    boxes.push(box(`\u23F3 ${fg(base + 0.72)}5h ${pctText}`, base + 0.68));
+  }
+
+  // 5. Session Cost
+  if (widgets.cost && usdStr !== null) {
     boxes.push(box(`\u{1F4B8} ${fg(base + 0.88)}${usdStr}`, base + 0.84));
   }
 
-  // Join with animated themed sparkle separators
+  // 6. Optional Clock (default OFF)
+  if (widgets.clock) {
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    boxes.push(box(`\u{1F552} ${fg(base + 0.94)}${hhmm}`, base + 0.90));
+  }
+
+  if (boxes.length === 0) {
+    process.stdout.write('');
+    return;
+  }
+
   let out = boxes[0];
   for (let i = 1; i < boxes.length; i++) {
-    const sep = cfg.seps[(i - 1) % cfg.seps.length];
-    out += ` ${fg(base + i * 0.21)}${sep}${reset} ${boxes[i]}`;
+    if (widgets.sparkles) {
+      const sep = cfg.seps[(i - 1) % cfg.seps.length];
+      out += ` ${fg(base + i * 0.21)}${sep}${reset} ${boxes[i]}`;
+    } else {
+      out += ` ${boxes[i]}`;
+    }
   }
 
   process.stdout.write(out + reset);

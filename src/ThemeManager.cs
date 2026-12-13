@@ -78,10 +78,36 @@ namespace TrippyTerminal
         }
     }
 
+    public class StatusBarWidgets
+    {
+        public bool Folder;
+        public bool Branch;
+        public bool ContextBar;
+        public bool ContextEmoji;
+        public bool Model;
+        public bool RateLimit5h;
+        public bool Cost;
+        public bool Clock;
+        public bool Sparkles;
+
+        public StatusBarWidgets()
+        {
+            Folder = true;
+            Branch = true;
+            ContextBar = true;
+            ContextEmoji = true;
+            Model = true;
+            RateLimit5h = true;
+            Cost = true;
+            Clock = false;
+            Sparkles = true;
+        }
+    }
+
     public static class ThemeManager
     {
-        public const string AppVersion = "2.11.1";
-        public const string AssetsVersion = "2.11.1";
+        public const string AppVersion = "2.12.0";
+        public const string AssetsVersion = "2.12.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -619,6 +645,46 @@ namespace TrippyTerminal
             if (val < min) return min;
             if (val > max) return max;
             return val;
+        }
+
+        public static StatusBarWidgets GetStatusBarWidgets()
+        {
+            StatusBarWidgets w = new StatusBarWidgets();
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> dict = GetDict(state, "statusBarWidgets");
+            if (dict != null)
+            {
+                w.Folder = GetBool(dict, "folder", true);
+                w.Branch = GetBool(dict, "branch", true);
+                w.ContextBar = GetBool(dict, "contextBar", true);
+                w.ContextEmoji = GetBool(dict, "contextEmoji", true);
+                w.Model = GetBool(dict, "model", true);
+                w.RateLimit5h = GetBool(dict, "rateLimit5h", true);
+                w.Cost = GetBool(dict, "cost", true);
+                w.Clock = GetBool(dict, "clock", false);
+                w.Sparkles = GetBool(dict, "sparkles", true);
+            }
+            return w;
+        }
+
+        public static void SaveStatusBarWidgets(StatusBarWidgets w)
+        {
+            if (w == null) return;
+            Directory.CreateDirectory(AppStateDir);
+            Dictionary<string, object> state = ReadState();
+            Dictionary<string, object> dict = new Dictionary<string, object>();
+            dict["folder"] = w.Folder;
+            dict["branch"] = w.Branch;
+            dict["contextBar"] = w.ContextBar;
+            dict["contextEmoji"] = w.ContextEmoji;
+            dict["model"] = w.Model;
+            dict["rateLimit5h"] = w.RateLimit5h;
+            dict["cost"] = w.Cost;
+            dict["clock"] = w.Clock;
+            dict["sparkles"] = w.Sparkles;
+            state["statusBarWidgets"] = dict;
+            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
 
         public static bool GetTextBoxesEnabled()

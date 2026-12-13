@@ -48,7 +48,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
-            this.ClientSize = UiTheme.Sz(680, 646);
+            this.ClientSize = UiTheme.Sz(680, 682);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -157,16 +157,37 @@ namespace TrippyTerminal
             lblVsNote.Text = "note: VS Code may say \"corrupt installation\" — harmless, just click \"Don't Show Again\".";
             cardVis.Controls.Add(lblVsNote);
 
-            // === CARD 2: APP PREFERENCES ===
-            Panel cardPref = UiTheme.CreateCard(20, 490, 640, 76);
+            // === CARD 2: APP & STATUS BAR PREFERENCES ===
+            Panel cardPref = UiTheme.CreateCard(20, 490, 640, 112);
             this.Controls.Add(cardPref);
 
-            cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. app_preferences", 16, 10, 300));
+            cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. status_bar_&_app_preferences", 16, 10, 420));
 
-            chkAutoUpdate = UiTheme.CreateCheck("auto_update from github releases on open", 16, 36, 440, 26, true, UiTheme.Surface, UiTheme.TextPrimary);
+            Label lblBarHint = new Label();
+            lblBarHint.UseMnemonic = false;
+            lblBarHint.Location = UiTheme.Pt(16, 38);
+            lblBarHint.Size = UiTheme.Sz(400, 22);
+            lblBarHint.ForeColor = UiTheme.TextMuted;
+            lblBarHint.Font = UiTheme.Mono(8.0f);
+            lblBarHint.Text = "toggle folder, git, context, 5h limit, cost, clock:";
+            cardPref.Controls.Add(lblBarHint);
+
+            Button btnWidgets = UiTheme.CreateButton("[ status_bar_widgets... ]", 420, 34, 204, 28, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            btnWidgets.Font = UiTheme.Mono(7.9f, FontStyle.Bold);
+            btnWidgets.Click += delegate
+            {
+                using (StatusBarDialog dlg = new StatusBarDialog())
+                {
+                    dlg.ShowDialog(this);
+                }
+                ShowFeedback("[ok] status bar widgets saved (updates live in claude & agy).", false);
+            };
+            cardPref.Controls.Add(btnWidgets);
+
+            chkAutoUpdate = UiTheme.CreateCheck("auto_update from github releases on open", 16, 72, 440, 26, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardPref.Controls.Add(chkAutoUpdate);
 
-            btnCheckNow = UiTheme.CreateButton("[ check_now ]", 492, 33, 132, 30, UiTheme.SurfaceAlt, UiTheme.LofiSky, true);
+            btnCheckNow = UiTheme.CreateButton("[ check_now ]", 492, 69, 132, 30, UiTheme.SurfaceAlt, UiTheme.LofiSky, true);
             btnCheckNow.Font = UiTheme.Mono(8.0f, FontStyle.Bold);
             btnCheckNow.Click += BtnCheckNow_Click;
             cardPref.Controls.Add(btnCheckNow);
@@ -174,7 +195,7 @@ namespace TrippyTerminal
             // Feedback line
             lblFeedback = new Label();
             lblFeedback.UseMnemonic = false;
-            lblFeedback.Location = UiTheme.Pt(20, 574);
+            lblFeedback.Location = UiTheme.Pt(20, 610);
             lblFeedback.Size = UiTheme.Sz(640, 22);
             lblFeedback.ForeColor = UiTheme.TextMuted;
             lblFeedback.Font = UiTheme.Mono(7.8f);
@@ -182,7 +203,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Buttons
-            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 602, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 638, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
@@ -194,7 +215,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 602, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 638, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
             btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
@@ -205,7 +226,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 602, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 638, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
