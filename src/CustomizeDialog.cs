@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,9 +7,6 @@ namespace TrippyTerminal
 {
     public class CustomizeDialog : Form
     {
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
         private ComboBox cmbReadability;
         private TrackBar trkIntensity;
         private Label lblIntensityVal;
@@ -27,37 +23,30 @@ namespace TrippyTerminal
         private Button btnCheckNow;
         private Label lblFeedback;
 
-        private static readonly Color BgDark = Color.FromArgb(18, 20, 30);
-        private static readonly Color SurfaceDark = Color.FromArgb(28, 32, 46);
-        private static readonly Color SurfaceHover = Color.FromArgb(38, 44, 62);
-        private static readonly Color BorderSubtle = Color.FromArgb(52, 58, 82);
-        private static readonly Color TextPrimary = Color.FromArgb(240, 243, 250);
-        private static readonly Color TextMuted = Color.FromArgb(156, 165, 190);
-        private static readonly Color AccentPurple = Color.FromArgb(136, 72, 245);
-
         private static readonly string[] ModeIds = new string[] { "auto", "off", "shadow", "halo", "glass", "cards" };
         private static readonly string[] ModeLabels = new string[]
         {
-            "Auto (Intense themes only \u2014 clean on Aurora & Snow)",
-            "Off (Pure unfiltered shader)",
-            "Crisp Text Shadow (clean outline behind every letter)",
-            "Soft Dim Halo (gentle dark veil behind text)",
-            "Frosted Glass Boxes (rounded boxes + themed rim)",
-            "High-Contrast Cards (solid dark reading cards)"
+            "auto   :: intense themes only (clean on aurora & snow)",
+            "off    :: pure unfiltered shader",
+            "shadow :: crisp dark drop-shadow behind each glyph",
+            "halo   :: soft dark veil behind text (no border)",
+            "glass  :: frosted glass boxes + glowing theme rim",
+            "cards  :: high-contrast dark reading cards"
         };
 
         public CustomizeDialog()
         {
-            this.Text = "Customize & Preferences";
-            this.ClientSize = new Size(510, 566);
+            this.AutoScaleMode = AutoScaleMode.None;
+            this.Text = "customize_&_preferences";
+            this.ClientSize = UiTheme.Sz(640, 650);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.StartPosition = FormStartPosition.CenterParent;
-            this.BackColor = BgDark;
-            this.ForeColor = TextPrimary;
-            this.Font = new Font("Segoe UI", 9.2f);
-            this.Icon = MainForm.CreateAppIcon();
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.TextPrimary;
+            this.Font = UiTheme.Mono(8.5f);
+            this.Icon = UiTheme.CreateAppIcon();
 
             BuildUi();
             LoadFromPrefs(ThemeManager.GetPreferences());
@@ -66,193 +55,105 @@ namespace TrippyTerminal
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try
-            {
-                int useDark = 1;
-                if (DwmSetWindowAttribute(this.Handle, 20, ref useDark, sizeof(int)) != 0)
-                {
-                    DwmSetWindowAttribute(this.Handle, 19, ref useDark, sizeof(int));
-                }
-            }
-            catch { }
+            UiTheme.EnableDarkTitleBar(this.Handle);
         }
 
         private void BuildUi()
         {
-            // === CARD 1: READABILITY & VISUALS ===
-            Panel cardVis = CreateCard(20, 16, 470, 366);
+            Panel hdr = UiTheme.CreateLofiHeader(640, ":: customize_&_preferences", "// tune readability, acrylic blur, glow & updates");
+            this.Controls.Add(hdr);
+
+            // === CARD 1: TEXT READABILITY & VISUALS ===
+            Panel cardVis = UiTheme.CreateCard(20, 72, 600, 412);
             this.Controls.Add(cardVis);
 
-            Label lblVisTitle = new Label();
-            lblVisTitle.Text = "Text Readability & Visual Customization";
-            lblVisTitle.Location = new Point(14, 10);
-            lblVisTitle.Size = new Size(440, 20);
-            lblVisTitle.Font = new Font("Segoe UI Semibold", 10f);
-            lblVisTitle.ForeColor = Color.White;
-            cardVis.Controls.Add(lblVisTitle);
+            cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. readability_&_visuals", 16, 12, 560));
 
             Label lblMode = new Label();
-            lblMode.Text = "Text Readability Mode:";
-            lblMode.Location = new Point(14, 38);
-            lblMode.Size = new Size(200, 18);
-            lblMode.ForeColor = TextMuted;
-            lblMode.Font = new Font("Segoe UI", 8.6f);
+            lblMode.Text = "text_readability_mode:";
+            lblMode.Location = UiTheme.Pt(16, 38);
+            lblMode.Size = UiTheme.Sz(320, 18);
+            lblMode.ForeColor = UiTheme.TextMuted;
+            lblMode.Font = UiTheme.Mono(8.2f);
             cardVis.Controls.Add(lblMode);
 
             cmbReadability = new ComboBox();
-            cmbReadability.Location = new Point(14, 58);
-            cmbReadability.Size = new Size(442, 28);
+            cmbReadability.Location = UiTheme.Pt(16, 60);
+            cmbReadability.Size = UiTheme.Sz(568, 30);
             cmbReadability.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbReadability.BackColor = BgDark;
-            cmbReadability.ForeColor = TextPrimary;
+            cmbReadability.BackColor = UiTheme.Bg;
+            cmbReadability.ForeColor = UiTheme.TextPrimary;
             cmbReadability.FlatStyle = FlatStyle.Flat;
-            cmbReadability.Font = new Font("Segoe UI", 9f);
+            cmbReadability.Font = UiTheme.Mono(8.4f);
             foreach (string lbl in ModeLabels) cmbReadability.Items.Add(lbl);
             cardVis.Controls.Add(cmbReadability);
 
-            // Shader Background Intensity
-            AddSliderRow(cardVis, "Shader Brightness (lower = calmer behind text)", 96, 20, 100, out trkIntensity, out lblIntensityVal, "%");
+            AddSliderRow(cardVis, "shader_brightness  (lower = calmer behind code)", 100, 20, 100, out trkIntensity, out lblIntensityVal, "%");
+            AddSliderRow(cardVis, "phosphor_bloom     (0% = sharpest text)", 154, 0, 100, out trkBloom, out lblBloomVal, "%");
 
-            // Text Glow / Bloom
-            AddSliderRow(cardVis, "Phosphor Glow / Bloom (0% = sharpest text)", 148, 0, 100, out trkBloom, out lblBloomVal, "%");
-
-            // Acrylic Blur checkbox
-            chkAcrylic = new CheckBox();
-            chkAcrylic.Text = "Enable Windows Terminal Acrylic Blur (frosted desktop glass)";
-            chkAcrylic.Location = new Point(14, 202);
-            chkAcrylic.Size = new Size(442, 22);
-            chkAcrylic.ForeColor = Color.FromArgb(182, 224, 255);
-            chkAcrylic.BackColor = SurfaceDark;
-            chkAcrylic.Font = new Font("Segoe UI Semibold", 8.8f);
+            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (Windows Terminal frosted desktop glass)", 16, 210, 568, 24, false, UiTheme.Surface, UiTheme.LofiSky);
             chkAcrylic.CheckedChanged += delegate
             {
-                // Auto-nudge opacity to 85% when enabling Acrylic from 100% so blur is immediately visible
-                if (chkAcrylic.Checked && trkOpacity.Value == 100)
-                {
-                    trkOpacity.Value = 85;
-                }
+                if (chkAcrylic.Checked && trkOpacity.Value == 100) trkOpacity.Value = 85;
             };
             cardVis.Controls.Add(chkAcrylic);
 
-            // Window Opacity
-            AddSliderRow(cardVis, "Window Opacity (works with Acrylic Blur)", 228, 40, 100, out trkOpacity, out lblOpacityVal, "%");
+            AddSliderRow(cardVis, "window_opacity     (pairs with acrylic blur)", 240, 40, 100, out trkOpacity, out lblOpacityVal, "%");
+            AddSliderRow(cardVis, "terminal_font_size", 294, 9, 18, out trkFontSize, out lblFontVal, " pt");
 
-            // Font Size
-            AddSliderRow(cardVis, "Terminal Font Size", 274, 9, 18, out trkFontSize, out lblFontVal, " pt");
-
-            // Borderless / Slim Edges + Hide PS Banner
-            chkSlimEdges = new CheckBox();
-            chkSlimEdges.Text = "Slim borderless edges (0px padding, hide scrollbar & tab bar — no black bars)";
-            chkSlimEdges.Location = new Point(14, 318);
-            chkSlimEdges.Size = new Size(446, 20);
-            chkSlimEdges.ForeColor = TextPrimary;
-            chkSlimEdges.BackColor = SurfaceDark;
-            chkSlimEdges.Font = new Font("Segoe UI", 8.4f);
+            chkSlimEdges = UiTheme.CreateCheck("slim_borderless_edges (0px padding, hide scrollbar & tabs)", 16, 350, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkSlimEdges);
 
-            chkHideBanner = new CheckBox();
-            chkHideBanner.Text = "Hide PowerShell copyright startup banner (-NoLogo)";
-            chkHideBanner.Location = new Point(14, 340);
-            chkHideBanner.Size = new Size(446, 20);
-            chkHideBanner.ForeColor = TextPrimary;
-            chkHideBanner.BackColor = SurfaceDark;
-            chkHideBanner.Font = new Font("Segoe UI", 8.4f);
+            chkHideBanner = UiTheme.CreateCheck("hide_ps_copyright_banner (adds -NoLogo to PowerShell)", 16, 378, 568, 24, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkHideBanner);
 
-            // === CARD 2: PREFERENCES ===
-            Panel cardPref = CreateCard(20, 394, 470, 84);
+            // === CARD 2: APP PREFERENCES ===
+            Panel cardPref = UiTheme.CreateCard(20, 496, 600, 78);
             this.Controls.Add(cardPref);
 
-            Label lblPrefTitle = new Label();
-            lblPrefTitle.Text = "App Preferences";
-            lblPrefTitle.Location = new Point(14, 10);
-            lblPrefTitle.Size = new Size(200, 20);
-            lblPrefTitle.Font = new Font("Segoe UI Semibold", 10f);
-            lblPrefTitle.ForeColor = Color.White;
-            cardPref.Controls.Add(lblPrefTitle);
+            cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. app_preferences", 16, 10, 300));
 
-            chkAutoUpdate = new CheckBox();
-            chkAutoUpdate.Text = "Auto-update from GitHub Releases when opening app";
-            chkAutoUpdate.Location = new Point(14, 38);
-            chkAutoUpdate.Size = new Size(340, 24);
-            chkAutoUpdate.ForeColor = TextPrimary;
-            chkAutoUpdate.BackColor = SurfaceDark;
-            chkAutoUpdate.Font = new Font("Segoe UI", 8.8f);
+            chkAutoUpdate = UiTheme.CreateCheck("auto_update from github releases on open", 16, 38, 420, 26, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardPref.Controls.Add(chkAutoUpdate);
 
-            btnCheckNow = new Button();
-            btnCheckNow.Text = "Check Now";
-            btnCheckNow.Location = new Point(362, 34);
-            btnCheckNow.Size = new Size(94, 28);
-            btnCheckNow.FlatStyle = FlatStyle.Flat;
-            btnCheckNow.FlatAppearance.BorderSize = 1;
-            btnCheckNow.FlatAppearance.BorderColor = BorderSubtle;
-            btnCheckNow.BackColor = BgDark;
-            btnCheckNow.ForeColor = Color.FromArgb(148, 218, 255);
-            btnCheckNow.Font = new Font("Segoe UI Semibold", 8.3f);
-            btnCheckNow.Cursor = Cursors.Hand;
+            btnCheckNow = UiTheme.CreateButton("[ check_now ]", 452, 35, 132, 30, UiTheme.SurfaceAlt, UiTheme.LofiSky, true);
+            btnCheckNow.Font = UiTheme.Mono(8.0f, FontStyle.Bold);
             btnCheckNow.Click += BtnCheckNow_Click;
             cardPref.Controls.Add(btnCheckNow);
 
-            // Feedback label
+            // Feedback line
             lblFeedback = new Label();
-            lblFeedback.Location = new Point(20, 488);
-            lblFeedback.Size = new Size(470, 22);
-            lblFeedback.ForeColor = TextMuted;
-            lblFeedback.Font = new Font("Segoe UI", 8.5f);
-            lblFeedback.Text = "Tip: Click 'Apply Live' to preview changes in Windows Terminal immediately.";
+            lblFeedback.Location = UiTheme.Pt(20, 582);
+            lblFeedback.Size = UiTheme.Sz(600, 20);
+            lblFeedback.ForeColor = UiTheme.TextMuted;
+            lblFeedback.Font = UiTheme.Mono(8.0f);
+            lblFeedback.Text = "[>>] tip: click [ apply_live ] to preview in Windows Terminal.";
             this.Controls.Add(lblFeedback);
 
-            // Bottom Action Bar
-            Button btnReset = new Button();
-            btnReset.Text = "Reset Defaults";
-            btnReset.Location = new Point(20, 518);
-            btnReset.Size = new Size(118, 34);
-            btnReset.FlatStyle = FlatStyle.Flat;
-            btnReset.FlatAppearance.BorderSize = 1;
-            btnReset.FlatAppearance.BorderColor = BorderSubtle;
-            btnReset.BackColor = SurfaceDark;
-            btnReset.ForeColor = TextMuted;
-            btnReset.Font = new Font("Segoe UI", 8.8f);
-            btnReset.Cursor = Cursors.Hand;
+            // Bottom Action Buttons
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 606, 152, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
                 UserPreferences def = new UserPreferences();
                 def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
                 LoadFromPrefs(def);
                 ThemeManager.ApplyPreferencesLive(def);
-                ShowFeedback("Restored default visual & readability settings.", false);
+                ShowFeedback("[ok] restored default visual & readability settings.", false);
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = new Button();
-            btnLive.Text = "Apply Live";
-            btnLive.Location = new Point(244, 518);
-            btnLive.Size = new Size(116, 34);
-            btnLive.FlatStyle = FlatStyle.Flat;
-            btnLive.FlatAppearance.BorderSize = 1;
-            btnLive.FlatAppearance.BorderColor = AccentPurple;
-            btnLive.BackColor = SurfaceDark;
-            btnLive.ForeColor = Color.White;
-            btnLive.Font = new Font("Segoe UI Semibold", 9.2f);
-            btnLive.Cursor = Cursors.Hand;
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 312, 606, 146, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
                 ApplyCurrent();
-                ShowFeedback("Applied live! Look at Windows Terminal to preview.", false);
+                ShowFeedback("[ok] applied live! check Windows Terminal.", false);
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = new Button();
-            btnSaveClose.Text = "Save & Close";
-            btnSaveClose.Location = new Point(370, 518);
-            btnSaveClose.Size = new Size(120, 34);
-            btnSaveClose.FlatStyle = FlatStyle.Flat;
-            btnSaveClose.FlatAppearance.BorderSize = 0;
-            btnSaveClose.BackColor = AccentPurple;
-            btnSaveClose.ForeColor = Color.White;
-            btnSaveClose.Font = new Font("Segoe UI Semibold", 9.2f);
-            btnSaveClose.Cursor = Cursors.Hand;
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 468, 606, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
                 ApplyCurrent();
@@ -262,45 +163,31 @@ namespace TrippyTerminal
             this.Controls.Add(btnSaveClose);
         }
 
-        private Panel CreateCard(int x, int y, int w, int h)
-        {
-            Panel p = new Panel();
-            p.Location = new Point(x, y);
-            p.Size = new Size(w, h);
-            p.BackColor = SurfaceDark;
-            p.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen pen = new Pen(BorderSubtle, 1f))
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
-            };
-            return p;
-        }
-
         private void AddSliderRow(Panel parent, string title, int y, int min, int max, out TrackBar bar, out Label valLabel, string suffix)
         {
             Label lbl = new Label();
             lbl.Text = title;
-            lbl.Location = new Point(14, y);
-            lbl.Size = new Size(370, 18);
-            lbl.ForeColor = TextMuted;
-            lbl.Font = new Font("Segoe UI", 8.4f);
+            lbl.Location = UiTheme.Pt(16, y);
+            lbl.Size = UiTheme.Sz(480, 18);
+            lbl.ForeColor = UiTheme.TextMuted;
+            lbl.Font = UiTheme.Mono(8.0f);
             parent.Controls.Add(lbl);
 
             Label vl = new Label();
-            vl.Location = new Point(392, y);
-            vl.Size = new Size(64, 18);
+            vl.Location = UiTheme.Pt(504, y);
+            vl.Size = UiTheme.Sz(80, 18);
             vl.TextAlign = ContentAlignment.MiddleRight;
-            vl.ForeColor = TextPrimary;
-            vl.Font = new Font("Segoe UI Semibold", 8.6f);
+            vl.ForeColor = UiTheme.LofiPeach;
+            vl.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             parent.Controls.Add(vl);
 
             TrackBar tb = new TrackBar();
-            tb.Location = new Point(10, y + 17);
-            tb.Size = new Size(450, 26);
+            tb.Location = UiTheme.Pt(12, y + 18);
+            tb.Size = UiTheme.Sz(574, 28);
             tb.Minimum = min;
             tb.Maximum = max;
             tb.TickStyle = TickStyle.None;
-            tb.BackColor = SurfaceDark;
+            tb.BackColor = UiTheme.Surface;
             tb.ValueChanged += delegate
             {
                 vl.Text = tb.Value.ToString() + suffix;
@@ -356,8 +243,8 @@ namespace TrippyTerminal
         private void BtnCheckNow_Click(object sender, EventArgs e)
         {
             btnCheckNow.Enabled = false;
-            btnCheckNow.Text = "Checking...";
-            ShowFeedback("Checking GitHub Releases...", false);
+            btnCheckNow.Text = "checking...";
+            ShowFeedback("[>>] checking github releases...", false);
 
             Thread t = new Thread(delegate()
             {
@@ -369,8 +256,8 @@ namespace TrippyTerminal
                         this.BeginInvoke((Action)delegate
                         {
                             btnCheckNow.Enabled = true;
-                            btnCheckNow.Text = "Check Now";
-                            ShowFeedback("Offline or unreachable: " + info.Error, true);
+                            btnCheckNow.Text = "[ check_now ]";
+                            ShowFeedback("[--] offline or unreachable: " + info.Error, true);
                         });
                         return;
                     }
@@ -379,15 +266,15 @@ namespace TrippyTerminal
                         this.BeginInvoke((Action)delegate
                         {
                             btnCheckNow.Enabled = true;
-                            btnCheckNow.Text = "Check Now";
-                            ShowFeedback("You are on the latest version (v" + ThemeManager.AppVersion + ")!", false);
+                            btnCheckNow.Text = "[ check_now ]";
+                            ShowFeedback("[ok] already on latest version (v" + ThemeManager.AppVersion + ").", false);
                         });
                         return;
                     }
-                    this.BeginInvoke((Action)delegate { ShowFeedback("Downloading " + info.LatestTag + "...", false); });
+                    this.BeginInvoke((Action)delegate { ShowFeedback("[>>] downloading " + info.LatestTag + "...", false); });
                     AutoUpdater.DownloadAndScheduleSwap(info, true, delegate(string msg)
                     {
-                        try { this.BeginInvoke((Action)delegate { ShowFeedback(msg, false); }); } catch { }
+                        try { this.BeginInvoke((Action)delegate { ShowFeedback("[>>] " + msg, false); }); } catch { }
                     });
                     this.BeginInvoke((Action)delegate { Application.Exit(); });
                 }
@@ -396,8 +283,8 @@ namespace TrippyTerminal
                     this.BeginInvoke((Action)delegate
                     {
                         btnCheckNow.Enabled = true;
-                        btnCheckNow.Text = "Check Now";
-                        ShowFeedback("Update failed: " + ex.Message, true);
+                        btnCheckNow.Text = "[ check_now ]";
+                        ShowFeedback("[err] update failed: " + ex.Message, true);
                     });
                 }
             });
@@ -408,9 +295,7 @@ namespace TrippyTerminal
         private void ShowFeedback(string text, bool isError)
         {
             lblFeedback.Text = text;
-            lblFeedback.ForeColor = isError
-                ? Color.FromArgb(255, 112, 112)
-                : Color.FromArgb(118, 232, 168);
+            lblFeedback.ForeColor = isError ? UiTheme.LofiRose : UiTheme.LofiMint;
         }
     }
 }

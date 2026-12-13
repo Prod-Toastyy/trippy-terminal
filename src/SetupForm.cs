@@ -13,12 +13,13 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using TrippyTerminal;
 
 namespace TrippyTerminalSetup
 {
     public class SetupForm : Form
     {
-        private const string AppVersion = "2.6.0";
+        private const string AppVersion = "2.7.0";
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         [DllImport("dwmapi.dll")]
@@ -65,15 +66,16 @@ namespace TrippyTerminalSetup
 
         public SetupForm()
         {
-            this.Text = "Trippy Terminal Setup";
-            this.ClientSize = new Size(520, 488);
+            this.AutoScaleMode = AutoScaleMode.None;
+            this.Text = "trippy-terminal :: setup v" + AppVersion;
+            this.ClientSize = UiTheme.Sz(600, 520);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.BackColor = BgDark;
-            this.ForeColor = TextPrimary;
-            this.Font = new Font("Segoe UI", 9.5f);
-            this.Icon = CreateSetupIcon();
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.TextPrimary;
+            this.Font = UiTheme.Mono(8.5f);
+            this.Icon = UiTheme.CreateAppIcon();
 
             BuildUi();
             CheckPrerequisites();
@@ -118,34 +120,11 @@ namespace TrippyTerminalSetup
 
         private void BuildUi()
         {
-            // Gradient Header Banner
-            Panel banner = new Panel();
-            banner.Location = new Point(0, 0);
-            banner.Size = new Size(520, 82);
-            banner.Paint += delegate(object s, PaintEventArgs e)
-            {
-                Rectangle r = new Rectangle(0, 0, banner.Width, banner.Height);
-                using (LinearGradientBrush bg = new LinearGradientBrush(r, Color.FromArgb(42, 16, 84), Color.FromArgb(12, 58, 84), 25f))
-                    e.Graphics.FillRectangle(bg, r);
-                using (Font fTitle = new Font("Segoe UI Semibold", 15f))
-                using (SolidBrush bWhite = new SolidBrush(Color.White))
-                    e.Graphics.DrawString("Trippy Terminal Setup", fTitle, bWhite, 22, 16);
-                using (Font fSub = new Font("Segoe UI", 9f))
-                using (SolidBrush bSub = new SolidBrush(Color.FromArgb(205, 218, 242)))
-                    e.Graphics.DrawString("Version " + AppVersion + "   \u2022   12 Animated Windows Terminal Themes   \u2022   by: toastyy", fSub, bSub, 24, 48);
-                using (Pen p = new Pen(BorderSubtle, 1f))
-                    e.Graphics.DrawLine(p, 0, banner.Height - 1, banner.Width, banner.Height - 1);
-            };
+            Panel banner = UiTheme.CreateLofiHeader(600, ">_ trippy-terminal setup",
+                "// v" + AppVersion + "  ::  12 animated wt themes  ::  by: toastyy");
             this.Controls.Add(banner);
 
-            // Install Location
-            Label lblLoc = new Label();
-            lblLoc.Text = "Install Location";
-            lblLoc.Location = new Point(22, 98);
-            lblLoc.Size = new Size(200, 20);
-            lblLoc.ForeColor = TextMuted;
-            lblLoc.Font = new Font("Segoe UI Semibold", 9f);
-            this.Controls.Add(lblLoc);
+            this.Controls.Add(UiTheme.CreateCommentLabel("// 01. install_directory", 22, 72, 320));
 
             string defaultDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -153,123 +132,76 @@ namespace TrippyTerminalSetup
 
             txtInstallDir = new TextBox();
             txtInstallDir.Text = defaultDir;
-            txtInstallDir.Location = new Point(22, 122);
-            txtInstallDir.Size = new Size(382, 28);
-            txtInstallDir.BackColor = SurfaceDark;
-            txtInstallDir.ForeColor = TextPrimary;
+            txtInstallDir.Location = UiTheme.Pt(22, 98);
+            txtInstallDir.Size = UiTheme.Sz(444, 28);
+            txtInstallDir.BackColor = UiTheme.Surface;
+            txtInstallDir.ForeColor = UiTheme.TextPrimary;
             txtInstallDir.BorderStyle = BorderStyle.FixedSingle;
-            txtInstallDir.Font = new Font("Segoe UI", 9.5f);
+            txtInstallDir.Font = UiTheme.Mono(8.4f);
             this.Controls.Add(txtInstallDir);
 
-            btnBrowse = new Button();
-            btnBrowse.Text = "Browse...";
-            btnBrowse.Location = new Point(412, 121);
-            btnBrowse.Size = new Size(86, 27);
-            btnBrowse.FlatStyle = FlatStyle.Flat;
-            btnBrowse.FlatAppearance.BorderColor = BorderSubtle;
-            btnBrowse.BackColor = SurfaceDark;
-            btnBrowse.ForeColor = TextPrimary;
-            btnBrowse.Cursor = Cursors.Hand;
+            btnBrowse = UiTheme.CreateButton("browse...", 474, 97, 104, 27, UiTheme.SurfaceAlt, UiTheme.TextPrimary, true);
+            btnBrowse.Font = UiTheme.Mono(8.0f, FontStyle.Bold);
             btnBrowse.Click += BtnBrowse_Click;
             this.Controls.Add(btnBrowse);
 
-            // Prerequisites Box
-            Panel prereqCard = new Panel();
-            prereqCard.Location = new Point(22, 164);
-            prereqCard.Size = new Size(476, 98);
-            prereqCard.BackColor = SurfaceDark;
-            prereqCard.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(BorderSubtle, 1f))
-                    e.Graphics.DrawRectangle(p, 0, 0, prereqCard.Width - 1, prereqCard.Height - 1);
-            };
+            Panel prereqCard = UiTheme.CreateCard(22, 138, 556, 108);
             this.Controls.Add(prereqCard);
 
-            Label lblPreTitle = new Label();
-            lblPreTitle.Text = "Prerequisites (checked automatically)";
-            lblPreTitle.Location = new Point(12, 8);
-            lblPreTitle.Size = new Size(350, 18);
-            lblPreTitle.ForeColor = TextMuted;
-            lblPreTitle.Font = new Font("Segoe UI Semibold", 8.5f);
-            prereqCard.Controls.Add(lblPreTitle);
+            prereqCard.Controls.Add(UiTheme.CreateCommentLabel("// 02. prerequisites (auto-checked)", 14, 10, 420));
 
             lblFontPrereq = new Label();
-            lblFontPrereq.Location = new Point(14, 30);
-            lblFontPrereq.Size = new Size(448, 20);
-            lblFontPrereq.Font = new Font("Segoe UI", 8.8f);
+            lblFontPrereq.Location = UiTheme.Pt(14, 34);
+            lblFontPrereq.Size = UiTheme.Sz(528, 22);
+            lblFontPrereq.Font = UiTheme.Mono(8.0f);
             prereqCard.Controls.Add(lblFontPrereq);
 
             lblNodePrereq = new Label();
-            lblNodePrereq.Location = new Point(14, 51);
-            lblNodePrereq.Size = new Size(448, 20);
-            lblNodePrereq.Font = new Font("Segoe UI", 8.8f);
+            lblNodePrereq.Location = UiTheme.Pt(14, 57);
+            lblNodePrereq.Size = UiTheme.Sz(528, 22);
+            lblNodePrereq.Font = UiTheme.Mono(8.0f);
             prereqCard.Controls.Add(lblNodePrereq);
 
             lblWtPrereq = new Label();
-            lblWtPrereq.Location = new Point(14, 72);
-            lblWtPrereq.Size = new Size(448, 20);
-            lblWtPrereq.Font = new Font("Segoe UI", 8.8f);
+            lblWtPrereq.Location = UiTheme.Pt(14, 80);
+            lblWtPrereq.Size = UiTheme.Sz(528, 22);
+            lblWtPrereq.Font = UiTheme.Mono(8.0f);
             prereqCard.Controls.Add(lblWtPrereq);
 
-            // Options
-            Label lblOpts = new Label();
-            lblOpts.Text = "Install Options";
-            lblOpts.Location = new Point(22, 274);
-            lblOpts.Size = new Size(200, 20);
-            lblOpts.ForeColor = TextMuted;
-            lblOpts.Font = new Font("Segoe UI Semibold", 9f);
-            this.Controls.Add(lblOpts);
+            this.Controls.Add(UiTheme.CreateCommentLabel("// 03. install_options", 22, 258, 320));
 
-            chkPathCli = CreateCheck("Add 'trippy' terminal command & User PATH", 22, 298, 460, true);
-            chkStartMenu = CreateCheck("Create Start Menu shortcut & Windows Apps entry", 22, 322, 460, true);
-            chkDesktop = CreateCheck("Create Desktop shortcut", 22, 346, 220, false);
-            chkStylizedBar = CreateCheck("Enable Stylized Status Bar (Claude / agy \u2014 optional)", 22, 370, 460, true);
-            chkStylizedBar.ForeColor = Color.FromArgb(196, 218, 255);
+            chkPathCli = UiTheme.CreateCheck("add 'trippy' cli command & user PATH", 22, 284, 556, 24, true, UiTheme.Bg, UiTheme.TextPrimary);
+            chkStartMenu = UiTheme.CreateCheck("create start menu shortcut & windows apps entry", 22, 310, 556, 24, true, UiTheme.Bg, UiTheme.TextPrimary);
+            chkDesktop = UiTheme.CreateCheck("create desktop shortcut", 22, 336, 556, 24, false, UiTheme.Bg, UiTheme.TextPrimary);
+            chkStylizedBar = UiTheme.CreateCheck("enable stylized status bar (claude / agy — optional)", 22, 362, 556, 24, true, UiTheme.Bg, UiTheme.LofiSky);
             this.Controls.Add(chkPathCli);
             this.Controls.Add(chkStartMenu);
             this.Controls.Add(chkDesktop);
             this.Controls.Add(chkStylizedBar);
 
-            // Progress Bar + Status
             progressBar = new ProgressBar();
-            progressBar.Location = new Point(22, 404);
-            progressBar.Size = new Size(476, 12);
+            progressBar.Location = UiTheme.Pt(22, 402);
+            progressBar.Size = UiTheme.Sz(556, 12);
             progressBar.Style = ProgressBarStyle.Continuous;
             progressBar.Minimum = 0;
             progressBar.Maximum = 100;
             this.Controls.Add(progressBar);
 
             lblStatus = new Label();
-            lblStatus.Location = new Point(22, 420);
-            lblStatus.Size = new Size(476, 20);
-            lblStatus.ForeColor = TextMuted;
-            lblStatus.Font = new Font("Segoe UI", 8.5f);
-            lblStatus.Text = "Ready to install. No admin privileges required.";
+            lblStatus.Location = UiTheme.Pt(22, 422);
+            lblStatus.Size = UiTheme.Sz(556, 22);
+            lblStatus.ForeColor = UiTheme.TextMuted;
+            lblStatus.Font = UiTheme.Mono(8.0f);
+            lblStatus.Text = "[>>] ready to install (no admin required).";
             this.Controls.Add(lblStatus);
 
-            // Bottom Buttons
-            btnInstall = new Button();
-            btnInstall.Text = "Install";
-            btnInstall.Location = new Point(268, 444);
-            btnInstall.Size = new Size(134, 34);
-            btnInstall.FlatStyle = FlatStyle.Flat;
-            btnInstall.FlatAppearance.BorderSize = 0;
-            btnInstall.BackColor = AccentPurple;
-            btnInstall.ForeColor = Color.White;
-            btnInstall.Font = new Font("Segoe UI Semibold", 10f);
-            btnInstall.Cursor = Cursors.Hand;
+            btnInstall = UiTheme.CreateButton("> install", 318, 456, 148, 38, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            btnInstall.Font = UiTheme.Mono(9.2f, FontStyle.Bold);
             btnInstall.Click += BtnInstall_Click;
             this.Controls.Add(btnInstall);
 
-            btnCancel = new Button();
-            btnCancel.Text = "Cancel";
-            btnCancel.Location = new Point(410, 444);
-            btnCancel.Size = new Size(88, 34);
-            btnCancel.FlatStyle = FlatStyle.Flat;
-            btnCancel.FlatAppearance.BorderColor = BorderSubtle;
-            btnCancel.BackColor = SurfaceDark;
-            btnCancel.ForeColor = TextPrimary;
-            btnCancel.Cursor = Cursors.Hand;
+            btnCancel = UiTheme.CreateButton("cancel", 476, 456, 102, 38, UiTheme.Surface, UiTheme.TextPrimary, true);
+            btnCancel.Font = UiTheme.Mono(8.8f, FontStyle.Bold);
             btnCancel.Click += delegate { this.Close(); };
             this.Controls.Add(btnCancel);
         }

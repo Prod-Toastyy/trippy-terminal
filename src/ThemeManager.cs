@@ -72,8 +72,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.6.0";
-        public const string AssetsVersion = "2.6.0";
+        public const string AppVersion = "2.7.0";
+        public const string AssetsVersion = "2.7.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
