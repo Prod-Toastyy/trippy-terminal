@@ -18,10 +18,15 @@ namespace TrippyTerminal
         [STAThread]
         public static int Main(string[] args)
         {
+            bool skipAutoUpdate = false;
             if (args != null && args.Length > 0)
             {
                 string cmd = args[0].Trim().ToLowerInvariant();
-                if (cmd != "--gui" && cmd != "gui")
+                if (cmd == "--no-update")
+                {
+                    skipAutoUpdate = true;
+                }
+                else if (cmd != "--gui" && cmd != "gui")
                 {
                     AttachConsole(ATTACH_PARENT_PROCESS);
                     return RunCli(args);
@@ -31,7 +36,7 @@ namespace TrippyTerminal
             try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            Application.Run(new MainForm(skipAutoUpdate));
             return 0;
         }
 
@@ -59,8 +64,35 @@ namespace TrippyTerminal
                     return 0;
                 }
 
+                if (cmd == "--version" || cmd == "-v" || cmd == "version")
+                {
+                    Console.WriteLine("Trippy Terminal v" + ThemeManager.AppVersion);
+                    return 0;
+                }
+
+                if (cmd == "--update" || cmd == "update")
+                {
+                    Console.WriteLine("Checking GitHub Releases for updates (current: v" + ThemeManager.AppVersion + ")...");
+                    UpdateCheckResult info = AutoUpdater.CheckForUpdate();
+                    if (!info.Success)
+                    {
+                        Console.WriteLine("Update check failed: " + info.Error);
+                        return 1;
+                    }
+                    if (!info.UpdateAvailable)
+                    {
+                        Console.WriteLine("Already up to date (v" + ThemeManager.AppVersion + ").");
+                        return 0;
+                    }
+                    Console.WriteLine("Found " + info.LatestTag + "! Downloading and installing...");
+                    AutoUpdater.DownloadAndScheduleSwap(info, false, delegate(string msg) { Console.WriteLine(msg); });
+                    Console.WriteLine("Update scheduled! Restarting binary in background.");
+                    return 0;
+                }
+
                 if (cmd == "--status" || cmd == "status")
                 {
+                    Console.WriteLine("Version: v" + ThemeManager.AppVersion);
                     Console.WriteLine("Active theme: " + ThemeManager.GetActiveThemeId());
                     Console.WriteLine("Stylized status bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
                     Console.WriteLine("JetBrainsMono Nerd Font: " + (ThemeManager.IsNerdFontInstalled() ? "Installed" : "Not installed"));
@@ -150,6 +182,8 @@ namespace TrippyTerminal
             Console.WriteLine("  trippy-terminal --list           List installed themes");
             Console.WriteLine("  trippy-terminal --apply <name>   Apply a theme (matrix, winter, fireworks, ...)");
             Console.WriteLine("  trippy-terminal --bar on|off     Toggle stylized status bar on/off");
+            Console.WriteLine("  trippy-terminal --update         Check & install latest release from GitHub");
+            Console.WriteLine("  trippy-terminal --version        Show current version");
             Console.WriteLine("  trippy-terminal --default        Reset terminal, prompt, and statusline to default");
             Console.WriteLine("  trippy-terminal --status         Show active theme & prerequisites");
         }

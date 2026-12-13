@@ -39,8 +39,10 @@ Get-ChildItem "$PSScriptRoot\assets\statuslines\*.js" | Sort-Object Name | ForEa
 }
 
 $appArgs += @(
+    "$PSScriptRoot\src\AssemblyInfo.cs",
     "$PSScriptRoot\src\JsonHelper.cs",
     "$PSScriptRoot\src\ThemeManager.cs",
+    "$PSScriptRoot\src\AutoUpdater.cs",
     "$PSScriptRoot\src\AiCliDialog.cs",
     "$PSScriptRoot\src\MainForm.cs",
     "$PSScriptRoot\src\Program.cs"
@@ -67,6 +69,7 @@ $setupArgs = @(
     "/r:System.Windows.Forms.dll",
     "/r:System.IO.Compression.FileSystem.dll",
     "/resource:$appExe,trippy-terminal.exe",
+    "$PSScriptRoot\src\AssemblyInfo.cs",
     "$PSScriptRoot\src\SetupForm.cs"
 )
 

@@ -37,11 +37,13 @@ namespace TrippyTerminal
         private Button btnInstallFont;
         private Label lblFontStatus;
         private Label lblStatus;
+        private Label lblVersion;
         private LinkLabel lnkFolder;
         private LinkLabel lnkSubmit;
         private LinkLabel lnkRefresh;
         private System.Windows.Forms.Timer animTimer;
         private float animTime;
+        private readonly bool skipAutoUpdate;
 
         private static readonly Color BgDark = Color.FromArgb(18, 20, 30);
         private static readonly Color SurfaceDark = Color.FromArgb(28, 32, 46);
@@ -55,10 +57,13 @@ namespace TrippyTerminal
             "\uFF7C", "\uFF7D", "\uFF80", "\uFF82", "\uFF84", "0", "1", "3", "7", "9", ":", "+", "=", "Z", "N", "R"
         };
 
-        public MainForm()
+        public MainForm() : this(false) { }
+
+        public MainForm(bool skipAutoUpdate)
         {
-            this.Text = "Trippy Terminal";
-            this.ClientSize = new Size(480, 424);
+            this.skipAutoUpdate = skipAutoUpdate;
+            this.Text = "Trippy Terminal v" + ThemeManager.AppVersion;
+            this.ClientSize = new Size(480, 446);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -79,6 +84,18 @@ namespace TrippyTerminal
                 if (previewPanel != null) previewPanel.Invalidate();
             };
             animTimer.Start();
+
+            this.Shown += delegate
+            {
+                if (!this.skipAutoUpdate)
+                {
+                    StartAutoUpdateCheck();
+                }
+                else
+                {
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Updated", Color.FromArgb(110, 224, 156));
+                }
+            };
         }
 
         public static Icon CreateAppIcon()
@@ -298,6 +315,81 @@ namespace TrippyTerminal
                 SetStatus("Refreshed theme list (" + themes.Count + " themes found).", false);
             };
             this.Controls.Add(lnkRefresh);
+
+            lblVersion = new Label();
+            lblVersion.Location = new Point(20, 416);
+            lblVersion.Size = new Size(440, 18);
+            lblVersion.ForeColor = Color.FromArgb(116, 124, 148);
+            lblVersion.Font = new Font("Segoe UI", 8.0f);
+            lblVersion.Text = "v" + ThemeManager.AppVersion + " \u00B7 Checking GitHub for updates...";
+            this.Controls.Add(lblVersion);
+        }
+
+        private void SetVersionBadge(string text, Color color)
+        {
+            if (lblVersion == null || lblVersion.IsDisposed) return;
+            if (this.InvokeRequired)
+            {
+                try { this.BeginInvoke((Action)delegate { SetVersionBadge(text, color); }); } catch { }
+                return;
+            }
+            lblVersion.Text = text;
+            lblVersion.ForeColor = color;
+        }
+
+        private void StartAutoUpdateCheck()
+        {
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    UpdateCheckResult info = AutoUpdater.CheckForUpdate();
+                    if (!info.Success)
+                    {
+                        SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Offline", Color.FromArgb(116, 124, 148));
+                        return;
+                    }
+                    if (!info.UpdateAvailable)
+                    {
+                        SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Up to date", Color.FromArgb(110, 188, 148));
+                        return;
+                    }
+
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u2192 " + info.LatestTag + " available! Auto-updating...", Color.FromArgb(255, 206, 92));
+                    this.BeginInvoke((Action)delegate
+                    {
+                        btnApply.Enabled = false;
+                        btnDefault.Enabled = false;
+                        SetStatus("New version " + info.LatestTag + " found on GitHub! Downloading update...", false);
+                    });
+
+                    AutoUpdater.DownloadAndScheduleSwap(info, true, delegate(string prog)
+                    {
+                        try { this.BeginInvoke((Action)delegate { SetStatus(prog, false); }); } catch { }
+                    });
+
+                    this.BeginInvoke((Action)delegate
+                    {
+                        Application.Exit();
+                    });
+                }
+                catch (Exception ex)
+                {
+                    SetVersionBadge("v" + ThemeManager.AppVersion + " \u00B7 Update skipped", Color.FromArgb(215, 148, 96));
+                    try
+                    {
+                        this.BeginInvoke((Action)delegate
+                        {
+                            btnApply.Enabled = true;
+                            btnDefault.Enabled = true;
+                            SetStatus("Auto-update skipped: " + ex.Message, true);
+                        });
+                    }
+                    catch { }
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         private LinkLabel CreateLink(string text, int x, int y)
