@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -29,12 +30,19 @@ namespace TrippyTerminal
             UpdateCheckResult res = new UpdateCheckResult();
             try
             {
+                if (!NetworkInterface.GetIsNetworkAvailable())
+                {
+                    res.Success = false;
+                    res.Error = "No internet connection.";
+                    return res;
+                }
+
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(LatestReleaseUrl);
                 req.Method = "GET";
                 req.AllowAutoRedirect = true;
-                req.Timeout = 6000;
-                req.ReadWriteTimeout = 6000;
+                req.Timeout = 3000;
+                req.ReadWriteTimeout = 3000;
                 req.UserAgent = "TrippyTerminal/" + ThemeManager.AppVersion;
 
                 string finalUrl = null;
