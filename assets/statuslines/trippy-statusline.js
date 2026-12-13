@@ -191,23 +191,129 @@ function getGitBranch(dir) {
   return '';
 }
 
-function extractFiveHourPct(data) {
-  const rl = data.rate_limits || data.rateLimits || data.usage?.rateLimits || data.usage?.rate_limits;
-  if (Array.isArray(rl)) {
-    const fh = rl.find(r => r && (r.kind === 'five_hour' || r.window === '5h' || r.name === 'five_hour'));
-    if (fh != null) {
-      const v = Number(fh.percentUsed ?? fh.used_percentage ?? fh.percent_used ?? fh.utilization);
-      if (Number.isFinite(v)) return Math.round(v <= 1 && v > 0 && fh.utilization != null ? v * 100 : v);
-    }
-  } else if (rl && typeof rl === 'object') {
-    const fh = rl.five_hour || rl['5h'] || rl.fiveHour;
-    if (fh && typeof fh === 'object') {
-      const v = Number(fh.used_percentage ?? fh.percentUsed ?? fh.percent_used ?? fh.utilization);
-      if (Number.isFinite(v)) return Math.round(v <= 1 && v > 0 && fh.utilization != null ? v * 100 : v);
+function keyShape(obj, depth = 0) {
+  if (depth > 3 || obj === null || obj === undefined) return typeof obj;
+  if (Array.isArray(obj)) return obj.length > 0 ? [keyShape(obj[0], depth + 1)] : [];
+  if (typeof obj === 'object') {
+    const out = {};
+    for (const k of Object.keys(obj)) out[k] = keyShape(obj[k], depth + 1);
+    return out;
+  }
+  return typeof obj;
+}
+
+function recordKeyShape(data) {
+  try {
+    if (!data || typeof data !== 'object' || Object.keys(data).length === 0) return;
+    const p = path.join(home, '.trippy-terminal', 'last-cli-keys.json');
+    fs.writeFileSync(p, JSON.stringify(keyShape(data), null, 2), 'utf8');
+  } catch {}
+}
+
+function parsePctObj(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const usedKeys = ['used_percentage', 'percentUsed', 'percent_used', 'usedPercent', 'percentage', 'percent'];
+  for (const k of usedKeys) {
+    if (obj[k] !== undefined && obj[k] !== null) {
+      const n = Number(obj[k]);
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
     }
   }
-  const direct = Number(data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage ?? data.five_hour?.used_percentage);
-  if (Number.isFinite(direct)) return Math.round(direct);
+  const fracKeys = ['utilization', 'used_fraction', 'usedFraction'];
+  for (const k of fracKeys) {
+    if (obj[k] !== undefined && obj[k] !== null) {
+      const n = Number(obj[k]);
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(n <= 1 ? n * 100 : n)));
+    }
+  }
+  const remPctKeys = ['remaining_percentage', 'percentRemaining', 'remainingPercent'];
+  for (const k of remPctKeys) {
+    if (obj[k] !== undefined && obj[k] !== null) {
+      const n = Number(obj[k]);
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round(100 - n)));
+    }
+  }
+  const remFracKeys = ['remaining_fraction', 'remainingFraction'];
+  for (const k of remFracKeys) {
+    if (obj[k] !== undefined && obj[k] !== null) {
+      const n = Number(obj[k]);
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, Math.round((1 - (n <= 1 ? n : n / 100)) * 100)));
+    }
+  }
+  return null;
+}
+
+function parseResetSec(val) {
+  if (val === undefined || val === null || val === '') return null;
+  if (typeof val === 'string' && isNaN(Number(val))) {
+    const ms = Date.parse(val);
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
+}
+
+function extractRateLimit(data) {
+  const sources = [
+    data.rate_limits, data.rateLimits,
+    data.usage?.rate_limits, data.usage?.rateLimits,
+    data.limits, data.session?.rate_limits
+  ].filter(Boolean);
+
+  for (const rl of sources) {
+    if (Array.isArray(rl)) {
+      const fh = rl.find(r => r && /^(five_hour|5h|fiveHour)$/i.test(String(r.kind || r.window || r.name || '')));
+      const p = parsePctObj(fh);
+      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt) };
+      const sd = rl.find(r => r && /^(seven_day|7d|sevenDay)$/i.test(String(r.kind || r.window || r.name || '')));
+      const ps = parsePctObj(sd);
+      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt) };
+    } else if (typeof rl === 'object') {
+      const fh = rl.five_hour || rl['5h'] || rl.fiveHour;
+      const p = parsePctObj(fh);
+      if (p !== null) return { label: '5h', pct: p, resetsAt: parseResetSec(fh.resets_at ?? fh.resetsAt) };
+      const sd = rl.seven_day || rl['7d'] || rl.sevenDay;
+      const ps = parsePctObj(sd);
+      if (ps !== null) return { label: '7d', pct: ps, resetsAt: parseResetSec(sd.resets_at ?? sd.resetsAt) };
+    }
+  }
+
+  // Direct quota / five_hour objects
+  const directFh = parsePctObj(data.five_hour || data.quota?.five_hour);
+  if (directFh !== null) return { label: '5h', pct: directFh, resetsAt: null };
+  const directQuota = parsePctObj(data.quota);
+  if (directQuota !== null) return { label: '5h', pct: directQuota, resetsAt: null };
+
+  const directNum = data.quota?.five_hour_used_percentage ?? data.five_hour_used_percentage;
+  if (directNum !== undefined && directNum !== null && Number.isFinite(Number(directNum))) {
+    return { label: '5h', pct: Math.max(0, Math.min(100, Math.round(Number(directNum)))), resetsAt: null };
+  }
+  return null;
+}
+
+function resolveRateLimitWithCache(data) {
+  const dir = path.join(home, '.trippy-terminal');
+  const cachePath = path.join(dir, 'rate-limit-cache.json');
+  const live = extractRateLimit(data);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (live !== null) {
+    try {
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(cachePath, JSON.stringify({ ...live, savedAt: nowSec }), 'utf8');
+    } catch {}
+    return live;
+  }
+  try {
+    if (fs.existsSync(cachePath)) {
+      const c = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+      const resetSec = parseResetSec(c.resetsAt);
+      const validByReset = resetSec ? (nowSec < resetSec) : (nowSec - Number(c.savedAt || 0) < 14400);
+      if (validByReset && Number.isFinite(Number(c.pct))) {
+        return { label: c.label || '5h', pct: Math.round(Number(c.pct)), resetsAt: resetSec };
+      }
+    }
+  } catch {}
   return null;
 }
 
@@ -226,6 +332,7 @@ process.stdin.on('end', () => {
   try { data = raw.trim() ? JSON.parse(raw) : {}; } catch {}
 
   const state = readTrippyState();
+  recordKeyShape(data);
   const themeId = resolveActiveTheme(state);
   const widgets = resolveWidgets(state);
   const cfg = THEMES[themeId] || THEMES['trippy-aurora'];
@@ -242,7 +349,7 @@ process.stdin.on('end', () => {
   const modelRaw = (data.model && (data.model.display_name || data.model.id)) || (typeof data.model === 'string' ? data.model : 'AI');
   const model = prettyModel(modelRaw);
 
-  const fiveHourPct = extractFiveHourPct(data);
+  const rateLimit = resolveRateLimitWithCache(data);
   const usdStr = extractUsd(data);
 
   const sampleRgb = (t) => {
@@ -300,10 +407,10 @@ process.stdin.on('end', () => {
     boxes.push(box(`\u{1F916} ${fg(base + 0.56)}${model}`, base + 0.50));
   }
 
-  // 4. 5h Rate Limit (default ON — never replaced by clock!)
+  // 4. 5h Rate Limit (default ON — cached across session boots until resets_at)
   if (widgets.rateLimit5h) {
-    const pctText = fiveHourPct !== null ? `${fiveHourPct}%` : '--%';
-    boxes.push(box(`\u23F3 ${fg(base + 0.72)}5h ${pctText}`, base + 0.68));
+    const rlText = rateLimit !== null ? `${rateLimit.label} ${rateLimit.pct}%` : '5h --%';
+    boxes.push(box(`\u23F3 ${fg(base + 0.72)}${rlText}`, base + 0.68));
   }
 
   // 5. Session Cost
