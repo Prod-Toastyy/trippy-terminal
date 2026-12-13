@@ -74,8 +74,8 @@ namespace TrippyTerminal
             cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_crt_&_readability", 16, 10, 600));
 
             // Row 1: Text Visibility Shadow checkbox + Wavy Text dropdown
-            AddSmallLabel(cardVis, "text_visibility (skips cli ui/art):", 16, 36, 296);
-            chkTextShadow = UiTheme.CreateCheck("clean_text_shadow (default on)", 16, 56, 296, 26, true, UiTheme.Surface, UiTheme.LofiMint);
+            AddSmallLabel(cardVis, "text_visibility (optional):", 16, 36, 296);
+            chkTextShadow = UiTheme.CreateCheck("clean_text_shadow (default off)", 16, 56, 296, 26, false, UiTheme.Surface, UiTheme.LofiMint);
             cardVis.Controls.Add(chkTextShadow);
 
             AddSmallLabel(cardVis, "wavy_text (side-to-side):", 328, 36, 296);
@@ -114,32 +114,16 @@ namespace TrippyTerminal
             chkVsCode = UiTheme.CreateCheck(vsLabel, 16, 324, 608, 22, true, UiTheme.Surface, UiTheme.LofiMint);
             cardVis.Controls.Add(chkVsCode);
 
-            chkVsCodeAnim = UiTheme.CreateCheck("vscode_animated_visuals (experimental: canvas bg + CRT/wavy)", 16, 352, 466, 24, false, UiTheme.Surface, UiTheme.LofiPeach);
+            chkVsCodeAnim = UiTheme.CreateCheck("vscode_animated_visuals (direct patch — no extension needed!)", 16, 352, 608, 24, false, UiTheme.Surface, UiTheme.LofiPeach);
             chkVsCodeAnim.CheckedChanged += delegate
             {
                 if (chkVsCodeAnim.Checked)
                 {
                     chkVsCode.Checked = true;
-                    ShowFeedback("[!] VS Code will say 'corrupt installation' — totally normal, just click 'Don't Show Again'!", false);
+                    ShowFeedback("[!] After applying, restart VS Code once. Click 'Don't Show Again' on the harmless corrupt toast!", false);
                 }
             };
             cardVis.Controls.Add(chkVsCodeAnim);
-
-            Button btnGetExt = UiTheme.CreateButton("[ get_extension ]", 488, 350, 136, 26, UiTheme.SurfaceAlt, UiTheme.LofiPeach, true);
-            btnGetExt.Font = UiTheme.Mono(7.7f, FontStyle.Bold);
-            btnGetExt.Click += delegate
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("vscode:extension/be5invis.vscode-custom-css") { UseShellExecute = true });
-                    ShowFeedback("[ok] After install: Ctrl+Shift+P -> Enable Custom CSS and JS. (Click 'Don't Show Again' on warning.)", false);
-                }
-                catch
-                {
-                    try { Process.Start(new ProcessStartInfo("https://marketplace.visualstudio.com/items?itemName=be5invis.vscode-custom-css") { UseShellExecute = true }); } catch { }
-                }
-            };
-            cardVis.Controls.Add(btnGetExt);
 
             Label lblVsNote = new Label();
             lblVsNote.UseMnemonic = false;
@@ -147,7 +131,7 @@ namespace TrippyTerminal
             lblVsNote.Size = UiTheme.Sz(588, 18);
             lblVsNote.ForeColor = UiTheme.TextDim;
             lblVsNote.Font = UiTheme.Mono(7.4f);
-            lblVsNote.Text = "note: VS Code may say \"corrupt installation\" — harmless, just click \"Don't Show Again\".";
+            lblVsNote.Text = "note: restart VS Code once after enabling; click \"Don't Show Again\" on the corrupt warning.";
             cardVis.Controls.Add(lblVsNote);
 
             // === CARD 2: APP & STATUS BAR PREFERENCES ===
@@ -204,7 +188,7 @@ namespace TrippyTerminal
                 def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
                 LoadFromPrefs(def);
                 ThemeManager.ApplyPreferencesLive(def);
-                ShowFeedback("[ok] restored defaults (text_shadow=on, crt=45%, wavy=auto).", false);
+                ShowFeedback("[ok] restored defaults (text_shadow=off, crt=45%, wavy=auto).", false);
             };
             this.Controls.Add(btnReset);
 
@@ -213,9 +197,16 @@ namespace TrippyTerminal
             btnLive.Click += delegate
             {
                 ApplyCurrent();
-                ShowFeedback(chkVsCodeAnim.Checked
-                    ? "[ok] applied! In VS Code: Ctrl+Shift+P -> Enable Custom CSS and JS (ignore corrupt toast -> Don't Show Again)."
-                    : "[ok] applied live to Windows Terminal & VS Code!", false);
+                if (!string.IsNullOrEmpty(ThemeManager.LastVsCodeWorkbenchError))
+                {
+                    ShowFeedback("[!] " + ThemeManager.LastVsCodeWorkbenchError, true);
+                }
+                else
+                {
+                    ShowFeedback(chkVsCodeAnim.Checked
+                        ? "[ok] VS Code patched directly! Restart VS Code once (future theme switches update live!)."
+                        : "[ok] applied live to Windows Terminal & VS Code!", false);
+                }
             };
             this.Controls.Add(btnLive);
 
@@ -298,7 +289,7 @@ namespace TrippyTerminal
 
         private void LoadFromPrefs(UserPreferences prefs)
         {
-            chkTextShadow.Checked = (prefs.TextReadabilityMode != "off");
+            chkTextShadow.Checked = (prefs.TextReadabilityMode == "shadow");
 
             int wavyIdx = 0;
             for (int i = 0; i < WavyIds.Length; i++)

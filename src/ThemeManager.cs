@@ -46,7 +46,7 @@ namespace TrippyTerminal
     {
         public bool AutoUpdateOnLaunch;
         public bool StylizedStatusBar;
-        public string TextReadabilityMode; // "shadow" (default), "off"
+        public string TextReadabilityMode; // "off" (default), "shadow"
         public int BackgroundIntensity;    // 20..100
         public int BloomStrength;          // 0..100
         public int CrtStrength;            // 0..100
@@ -63,7 +63,7 @@ namespace TrippyTerminal
         {
             AutoUpdateOnLaunch = true;
             StylizedStatusBar = true;
-            TextReadabilityMode = "shadow";
+            TextReadabilityMode = "off";
             BackgroundIntensity = 85;
             BloomStrength = 70;
             CrtStrength = 45;
@@ -106,8 +106,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.13.0";
-        public const string AssetsVersion = "2.13.0";
+        public const string AppVersion = "2.13.1";
+        public const string AssetsVersion = "2.13.1";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -570,11 +570,11 @@ namespace TrippyTerminal
             if (state.TryGetValue("textReadabilityMode", out modeObj) && modeObj != null)
             {
                 string m = modeObj.ToString().ToLowerInvariant();
-                prefs.TextReadabilityMode = (m == "off") ? "off" : "shadow";
+                prefs.TextReadabilityMode = (m == "shadow") ? "shadow" : "off";
             }
             else
             {
-                prefs.TextReadabilityMode = "shadow";
+                prefs.TextReadabilityMode = "off";
             }
 
             object wavyObj;
@@ -702,8 +702,8 @@ namespace TrippyTerminal
 
         private static int ResolveModeNumberForShader(string fileName, string modeStr)
         {
-            string m = (modeStr ?? "shadow").ToLowerInvariant();
-            return (m == "off") ? 0 : 1;
+            string m = (modeStr ?? "off").ToLowerInvariant();
+            return (m == "shadow") ? 1 : 0;
         }
 
         private static int ResolveWavyForShader(string fileName, string wavyMode)
@@ -788,6 +788,51 @@ namespace TrippyTerminal
             return string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B);
         }
 
+        public static string LastVsCodeWorkbenchError = "";
+
+        public static List<string> FindVsCodeWorkbenchHtmlPaths()
+        {
+            List<string> results = new List<string>();
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            string[] roots = new string[]
+            {
+                Path.Combine(localAppData, @"Programs\Microsoft VS Code"),
+                Path.Combine(localAppData, @"Programs\Microsoft VS Code Insiders"),
+                Path.Combine(progFiles, "Microsoft VS Code"),
+                Path.Combine(progFiles, "Microsoft VS Code Insiders")
+            };
+            string[] relCandidates = new string[]
+            {
+                @"resources\app\out\vs\code\electron-browser\workbench\workbench.html",
+                @"resources\app\out\vs\code\electron-sandbox\workbench\workbench.html"
+            };
+
+            foreach (string root in roots)
+            {
+                if (!Directory.Exists(root)) continue;
+                foreach (string rel in relCandidates)
+                {
+                    string direct = Path.Combine(root, rel);
+                    if (File.Exists(direct) && !results.Contains(direct)) results.Add(direct);
+                }
+                // VS Code 1.100+ / 1.150+ stores resources inside a commit-hash subfolder
+                try
+                {
+                    foreach (string sub in Directory.GetDirectories(root))
+                    {
+                        foreach (string rel in relCandidates)
+                        {
+                            string hashed = Path.Combine(sub, rel);
+                            if (File.Exists(hashed) && !results.Contains(hashed)) results.Add(hashed);
+                        }
+                    }
+                }
+                catch { }
+            }
+            return results;
+        }
+
         public static void EnsureVsCodeAssets(ThemeInfo theme, UserPreferences prefs)
         {
             Directory.CreateDirectory(VsCodeAssetsDir);
@@ -802,21 +847,99 @@ namespace TrippyTerminal
             double bloom = (prefs != null ? ClampInt(prefs.BloomStrength, 0, 100) : 70) / 100.0;
             bool wavy = (prefs != null) && (ResolveWavyForShader(shaderFile, prefs.WavyTextMode) == 1);
 
-            string cfgJs = "window.__TRIPPY_VSCODE_CONFIG = {\n"
-                + "  theme: \"" + themeId + "\",\n"
-                + "  bg: \"" + bgHex + "\",\n"
-                + "  intensity: " + intensity.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
-                + "  crt: " + crt.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
-                + "  bloom: " + bloom.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
-                + "  wavy: " + (wavy ? "true" : "false") + "\n"
-                + "};\n";
+            string cfgJson = "{\n"
+                + "  \"theme\": \"" + themeId + "\",\n"
+                + "  \"bg\": \"" + bgHex + "\",\n"
+                + "  \"intensity\": " + intensity.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  \"crt\": " + crt.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  \"bloom\": " + bloom.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  \"wavy\": " + (wavy ? "true" : "false") + "\n"
+                + "}\n";
 
+            string cfgJs = "window.__TRIPPY_VSCODE_CONFIG = " + cfgJson.TrimEnd() + ";\n";
+
+            File.WriteAllText(Path.Combine(VsCodeAssetsDir, "trippy-vscode-config.json"), cfgJson, Utf8NoBom);
             File.WriteAllText(Path.Combine(VsCodeAssetsDir, "trippy-vscode-config.js"), cfgJs, Utf8NoBom);
         }
 
-        private static string ToFileUri(string fullPath)
+        public static int PatchVsCodeWorkbenchHtml(bool enable)
         {
-            return "file:///" + fullPath.Replace('\\', '/');
+            LastVsCodeWorkbenchError = "";
+            List<string> htmlPaths = FindVsCodeWorkbenchHtmlPaths();
+            int patched = 0;
+            string[] assetFiles = new string[]
+            {
+                "trippy-vscode.css",
+                "trippy-vscode-config.js",
+                "trippy-vscode-config.json",
+                "trippy-vscode.js"
+            };
+
+            foreach (string htmlPath in htmlPaths)
+            {
+                try
+                {
+                    string wbDir = Path.GetDirectoryName(htmlPath);
+                    string html = File.ReadAllText(htmlPath, Utf8NoBom);
+                    string cleaned = Regex.Replace(
+                        html,
+                        @"\s*<!-- TRIPPY-TERMINAL-VSCODE-START -->[\s\S]*?<!-- TRIPPY-TERMINAL-VSCODE-END -->\s*",
+                        "\r\n");
+
+                    if (enable)
+                    {
+                        foreach (string f in assetFiles)
+                        {
+                            string src = Path.Combine(VsCodeAssetsDir, f);
+                            if (File.Exists(src))
+                            {
+                                File.Copy(src, Path.Combine(wbDir, f), true);
+                            }
+                        }
+
+                        string bakPath = htmlPath + ".trippy.bak";
+                        if (!File.Exists(bakPath))
+                        {
+                            File.WriteAllText(bakPath, cleaned, Utf8NoBom);
+                        }
+
+                        string inject = "\r\n\t\t<!-- TRIPPY-TERMINAL-VSCODE-START -->\r\n"
+                            + "\t\t<link rel=\"stylesheet\" href=\"./trippy-vscode.css\">\r\n"
+                            + "\t\t<script src=\"./trippy-vscode-config.js\" defer></script>\r\n"
+                            + "\t\t<script src=\"./trippy-vscode.js\" defer></script>\r\n"
+                            + "\t\t<!-- TRIPPY-TERMINAL-VSCODE-END -->\r\n\t</head>";
+
+                        string nextHtml = Regex.Replace(cleaned, @"</head>", inject, RegexOptions.IgnoreCase);
+                        File.WriteAllText(htmlPath, nextHtml, Utf8NoBom);
+                        patched++;
+                    }
+                    else
+                    {
+                        if (cleaned != html)
+                        {
+                            File.WriteAllText(htmlPath, cleaned, Utf8NoBom);
+                            patched++;
+                        }
+                        foreach (string f in assetFiles)
+                        {
+                            string dst = Path.Combine(wbDir, f);
+                            if (File.Exists(dst))
+                            {
+                                try { File.Delete(dst); } catch { }
+                            }
+                        }
+                    }
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    LastVsCodeWorkbenchError = "VS Code folder requires Administrator permission (run Trippy Terminal as Admin once).";
+                }
+                catch (Exception ex)
+                {
+                    LastVsCodeWorkbenchError = ex.Message;
+                }
+            }
+            return patched;
         }
 
         private static bool IsTrippyVsCodeImport(string uri)
@@ -841,9 +964,8 @@ namespace TrippyTerminal
                 EnsureVsCodeAssets(theme, prefs);
             }
 
-            string cssUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode.css"));
-            string cfgUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode-config.js"));
-            string jsUri = ToFileUri(Path.Combine(VsCodeAssetsDir, "trippy-vscode.js"));
+            // Direct CSP-safe workbench.html patch (no external extension needed!)
+            PatchVsCodeWorkbenchHtml(animated);
 
             foreach (string path in paths)
             {
@@ -871,32 +993,21 @@ namespace TrippyTerminal
                         psProf["args"] = new object[] { "-NoLogo" };
                     }
 
-                    // Manage vscode_custom_css.imports cleanly
-                    List<object> imports = new List<object>();
+                    // Clean out any legacy vscode_custom_css.imports from earlier versions
                     object impObj;
                     if (root.TryGetValue("vscode_custom_css.imports", out impObj))
                     {
+                        List<object> kept = new List<object>();
                         object[] arr = impObj as object[];
                         if (arr != null)
                         {
                             foreach (object item in arr)
                             {
                                 string s = item != null ? item.ToString() : "";
-                                if (!IsTrippyVsCodeImport(s) && s.Length > 0) imports.Add(s);
+                                if (!IsTrippyVsCodeImport(s) && s.Length > 0) kept.Add(s);
                             }
                         }
-                    }
-
-                    if (animated)
-                    {
-                        imports.Add(cssUri);
-                        imports.Add(cfgUri);
-                        imports.Add(jsUri);
-                        root["vscode_custom_css.imports"] = imports.ToArray();
-                    }
-                    else
-                    {
-                        if (imports.Count > 0) root["vscode_custom_css.imports"] = imports.ToArray();
+                        if (kept.Count > 0) root["vscode_custom_css.imports"] = kept.ToArray();
                         else root.Remove("vscode_custom_css.imports");
                     }
 
@@ -910,6 +1021,7 @@ namespace TrippyTerminal
 
         public static void ResetVsCodeTerminals()
         {
+            PatchVsCodeWorkbenchHtml(false);
             foreach (string path in FindVsCodeSettingsPaths())
             {
                 try

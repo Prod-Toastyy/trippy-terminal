@@ -1,26 +1,25 @@
-/* Trippy Terminal — VS Code Animated Terminal Overlay (Experimental)
- * Requires: Custom CSS and JS Loader (be5invis.vscode-custom-css)
+/* Trippy Terminal — VS Code Animated Terminal Overlay
+ * Loaded directly from VS Code's workbench folder (zero extensions, 100% CSP-safe).
  */
 
+.integrated-terminal .terminal-outer-container,
 .terminal-outer-container,
-.integrated-terminal,
 .terminal-wrapper {
   position: relative !important;
+  background-color: transparent !important;
+  background: transparent !important;
 }
 
 /* Let our animated canvas shine cleanly behind xterm text */
 .terminal-outer-container .xterm-viewport,
 .terminal-outer-container .xterm,
+.terminal-outer-container .xterm-screen,
 .terminal-wrapper .xterm-viewport,
 .terminal-wrapper .xterm,
+.terminal-wrapper .xterm-screen,
 .pane-body.integrated-terminal .xterm-viewport {
   background-color: transparent !important;
-}
-
-.terminal-outer-container .xterm-screen,
-.terminal-wrapper .xterm-screen {
-  position: relative !important;
-  z-index: 2 !important;
+  background: transparent !important;
 }
 
 canvas.trippy-vscode-canvas {
@@ -33,13 +32,13 @@ canvas.trippy-vscode-canvas {
   display: block !important;
 }
 
-/* Optional CRT scanlines overlay (scaled by --trippy-crt-opacity from config) */
+/* Optional CRT scanlines overlay (sits cleanly over xterm z-index 31) */
 .terminal-outer-container::after {
   content: "" !important;
   position: absolute !important;
   inset: 0 !important;
   pointer-events: none !important;
-  z-index: 3 !important;
+  z-index: 35 !important;
   opacity: var(--trippy-crt-opacity, 0.25) !important;
   background: repeating-linear-gradient(
     to bottom,

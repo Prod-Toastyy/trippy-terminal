@@ -395,6 +395,22 @@
   applyCssVars();
   attachToTerminals();
 
+  // Live-reload theme & slider changes from trippy-vscode-config.json (connect-src 'self')
+  function pollConfig() {
+    try {
+      fetch('./trippy-vscode-config.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (json) {
+          if (json && typeof json === 'object') {
+            window.__TRIPPY_VSCODE_CONFIG = json;
+            applyCssVars();
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  setInterval(pollConfig, 1800);
+
   let lastFrame = 0;
   function tick(now) {
     requestAnimationFrame(tick);
