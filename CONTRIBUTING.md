@@ -2,6 +2,8 @@
 
 Want your own Windows Terminal shader featured in **Trippy Terminal**? Anyone can submit a theme, and accepted themes get full credit (`by: your-name`) right on the theme preview card inside the app!
 
+> **New to HLSL shaders?** Grab our **[Theme Starter Kit (`theme-template/`)](theme-template/README.md)**—it includes a ready-to-edit [`my-custom-theme.hlsl`](theme-template/my-custom-theme.hlsl), a documented [`theme.json`](theme-template/theme.json), and a copy-paste prompt so you can use AI (Gemini, Claude, ChatGPT, etc.) to customize it like crazy!
+
 ## Option 1: 1-Click Theme Submission Form (Easiest)
 
 1. Click **Submit a Theme (Get Credited)** inside the Trippy Terminal app, or open the [Submit a Terminal Theme](https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml) form on GitHub.

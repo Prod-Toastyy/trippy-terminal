@@ -45,9 +45,15 @@ trippy default      # Reset Windows Terminal, prompt, and statusline to default
 
 ## Submit Your Own Theme (Get Credited!)
 
-Made a sick HLSL shader? Click **Submit a Theme (Get Credited)** inside the Trippy Terminal app or fill out the **[Theme Submission Form](https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml)**! Accepted themes are bundled into Trippy Terminal with your creator credit (`by: your-name`) displayed on the theme card. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+Made a sick HLSL shader—or want to use AI to cook up something crazy?
 
-You can also test local shaders immediately by dropping any `.hlsl` file into `%USERPROFILE%\.terminal-shaders\` (optionally with `// Author: YourName` at the top) and clicking **Refresh** in the app.
+- Start with the **[Theme Starter Kit (`theme-template/`)](theme-template/README.md)** — includes a commented starter [`my-custom-theme.hlsl`](theme-template/my-custom-theme.hlsl), a documented [`theme.json`](theme-template/theme.json), and a copy-paste AI prompt to customize it however you want.
+- Test locally by dropping any `.hlsl` file into `%USERPROFILE%\.terminal-shaders\` (with `// Author: YourName` at the top) and clicking **Refresh** in the app—Windows Terminal hot-reloads every save live!
+- Click **Submit a Theme (Get Credited)** inside Trippy Terminal or fill out the **[Theme Submission Form](https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml)**. Accepted themes are bundled into Trippy Terminal with your credit (`by: your-name`) shown on the theme card. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+## Roadmap
+
+- **Trippy Theme Studio**: Built-in visual theme builder / customizer suite with live shader controls, color-stop picker, and one-click `theme.json` export.
 
 ## Build From Source
 

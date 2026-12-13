@@ -1,0 +1,46 @@
+{
+  "_instructions": [
+    "Welcome to the Trippy Terminal Theme Template!",
+    "1. Customize 'my-custom-theme.hlsl' (hand it to an AI like Gemini, Claude, or ChatGPT if you want to go wild!).",
+    "2. Drop your .hlsl file into %USERPROFILE%\\.terminal-shaders\\ and click 'Refresh' in Trippy Terminal to test it live.",
+    "3. Fill out the fields below and submit via GitHub Issues -> 'Submit a Terminal Theme' (or a Pull Request) to get credited in the app as 'by: <your name>'!"
+  ],
+  "_aiTip": "Want an AI to build your whole theme? Paste both this theme.json and my-custom-theme.hlsl into any AI and describe the exact vibe, colors, motion, and particles you want. Tell it: 'Keep DirectX HLSL ps_4_0/ps_5_0 compatibility, keep bgMask so text stays readable, and update theme.json colors to match.'",
+
+  "id": "my-custom-theme",
+  "displayName": "My Custom Theme",
+  "author": "YourName",
+  "description": "One-line description shown on the theme preview card inside Trippy Terminal",
+  "aliases": [
+    "custom",
+    "mytheme"
+  ],
+
+  "shaderFile": "my-custom-theme.hlsl",
+  "background": "#0A101D",
+  "padding": "4",
+
+  "previewColors": {
+    "primary": "#141E3A",
+    "secondary": "#1098AD",
+    "highlight": "#66F0FF",
+    "buttonAccent": "#22B8CF"
+  },
+
+  "stylizedStatusBar": {
+    "_note": "RGB [R, G, B] color stops (0-255) used for the animated gradient pills & PowerShell prompt",
+    "colorStops": [
+      [34, 184, 207],
+      [102, 240, 255],
+      [140, 110, 255],
+      [32, 224, 175]
+    ],
+    "icons": {
+      "folder": "✨",
+      "context": "⚡",
+      "model": "🚀",
+      "time": "🕒"
+    },
+    "bookendChars": ["✦", "✧", "·", "∗"]
+  }
+}

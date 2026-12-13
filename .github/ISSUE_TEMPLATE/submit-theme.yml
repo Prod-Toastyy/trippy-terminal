@@ -8,6 +8,7 @@ body:
       value: |
         Thanks for submitting a theme to **Trippy Terminal**!
         Accepted themes are bundled into the app with your credit shown right on the theme card (`by: your-name`).
+        Need a starting point? Check out the **[Theme Starter Kit](https://github.com/Prod-Toastyy/trippy-terminal/tree/main/theme-template)** (`my-custom-theme.hlsl` + `theme.json` + copy-paste AI prompt!).
 
   - type: input
     id: theme-name
