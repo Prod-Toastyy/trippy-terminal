@@ -41,6 +41,7 @@ Get-ChildItem "$PSScriptRoot\assets\statuslines\*.js" | Sort-Object Name | ForEa
 $appArgs += @(
     "$PSScriptRoot\src\JsonHelper.cs",
     "$PSScriptRoot\src\ThemeManager.cs",
+    "$PSScriptRoot\src\AiCliDialog.cs",
     "$PSScriptRoot\src\MainForm.cs",
     "$PSScriptRoot\src\Program.cs"
 )

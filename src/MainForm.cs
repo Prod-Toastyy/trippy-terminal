@@ -187,14 +187,39 @@ namespace TrippyTerminal
             this.Controls.Add(chkWt);
             this.Controls.Add(chkPrompt);
 
-            // Stylized Status Bar option row (dedicated on/off toggle)
-            chkStylizedBar = CreateCheckBox("Enable Stylized Status Bar (Claude / agy \u2014 uses Nerd Font)", 20, 250, 435, ThemeManager.GetStylizedStatusBarEnabled());
+            // Stylized Status Bar option row + AI CLI Setup button
+            chkStylizedBar = CreateCheckBox("Enable Stylized Status Bar (uses Nerd Font)", 20, 250, 316, ThemeManager.GetStylizedStatusBarEnabled());
             chkStylizedBar.ForeColor = Color.FromArgb(196, 216, 255);
             chkStylizedBar.CheckedChanged += delegate
             {
                 ThemeManager.SetStylizedStatusBarEnabled(chkStylizedBar.Checked);
             };
             this.Controls.Add(chkStylizedBar);
+
+            Button btnAiCli = new Button();
+            btnAiCli.Text = "AI CLI Setup...";
+            btnAiCli.Location = new Point(342, 247);
+            btnAiCli.Size = new Size(118, 25);
+            btnAiCli.FlatStyle = FlatStyle.Flat;
+            btnAiCli.FlatAppearance.BorderSize = 1;
+            btnAiCli.FlatAppearance.BorderColor = BorderSubtle;
+            btnAiCli.FlatAppearance.MouseOverBackColor = SurfaceHover;
+            btnAiCli.BackColor = SurfaceDark;
+            btnAiCli.ForeColor = Color.FromArgb(148, 218, 255);
+            btnAiCli.Font = new Font("Segoe UI Semibold", 8.2f);
+            btnAiCli.Cursor = Cursors.Hand;
+            btnAiCli.Click += delegate
+            {
+                ThemeInfo sel = themeCombo.SelectedItem as ThemeInfo;
+                if (sel == null && themes != null && themes.Count > 0) sel = themes[0];
+                if (sel == null) return;
+                using (AiCliDialog dlg = new AiCliDialog(sel))
+                {
+                    dlg.ShowDialog(this);
+                }
+                chkStylizedBar.Checked = ThemeManager.GetStylizedStatusBarEnabled();
+            };
+            this.Controls.Add(btnAiCli);
 
             // Primary Action Buttons
             btnApply = new Button();
@@ -513,39 +538,47 @@ namespace TrippyTerminal
             }
             else if (theme.Id == "winter-campfire")
             {
-                using (LinearGradientBrush night = new LinearGradientBrush(rect, Color.FromArgb(10, 18, 42), Color.FromArgb(8, 14, 28), 90f))
+                using (LinearGradientBrush night = new LinearGradientBrush(rect, Color.FromArgb(12, 14, 34), Color.FromArgb(20, 14, 16), 90f))
                     g.FillRectangle(night, rect);
-                float cx = rect.Width * 0.5f, cy = rect.Height * 0.64f;
-                float flick = 0.88f + 0.12f * (float)Math.Sin(animTime * 4.5f);
-                using (SolidBrush glow1 = new SolidBrush(Color.FromArgb((int)(55 * flick), 255, 110, 28)))
-                    g.FillEllipse(glow1, cx - 78, cy - 52, 156, 98);
-                using (SolidBrush glow2 = new SolidBrush(Color.FromArgb((int)(135 * flick), 255, 138, 32)))
-                    g.FillEllipse(glow2, cx - 22, cy - 28, 44, 48);
-                using (SolidBrush core = new SolidBrush(Color.FromArgb(225, 255, 228, 128)))
-                    g.FillEllipse(core, cx - 10, cy - 16, 20, 26);
-                using (Pen logPen = new Pen(Color.FromArgb(115, 58, 28), 5f))
-                {
-                    g.DrawLine(logPen, cx - 24, cy + 16, cx + 24, cy + 8);
-                    g.DrawLine(logPen, cx - 24, cy + 8, cx + 24, cy + 16);
-                }
-                using (Pen sp = new Pen(Color.FromArgb(195, 225, 245, 255), 1.2f))
+                // Twinkling night stars
+                using (SolidBrush starB = new SolidBrush(Color.FromArgb(190, 230, 238, 255)))
                 {
                     for (int i = 0; i < 18; i++)
+                        g.FillEllipse(starB, (i * 61 + 19) % rect.Width, (i * 23 + 7) % 52, 2, 2);
+                }
+                float cx = rect.Width * 0.5f, cy = rect.Height * 0.64f;
+                float flick = 0.88f + 0.12f * (float)Math.Sin(animTime * 4.5f);
+                // Warm radial hearth glow
+                using (SolidBrush glow1 = new SolidBrush(Color.FromArgb((int)(68 * flick), 255, 112, 26)))
+                    g.FillEllipse(glow1, cx - 92, cy - 58, 184, 112);
+                // Cozy stone fire ring
+                using (SolidBrush stoneB = new SolidBrush(Color.FromArgb(185, 82, 56, 44)))
+                {
+                    for (int s = 0; s < 7; s++)
                     {
-                        float sx = ((i * 59 + (float)Math.Sin(animTime + i) * 14f) % rect.Width + rect.Width) % rect.Width;
-                        float sy = ((i * 29 + animTime * (10f + (i % 3) * 5f)) % rect.Height);
-                        float r = 2.5f + (i % 3) * 1.8f;
-                        for (int a = 0; a < 3; a++)
-                        {
-                            double ang = animTime * 0.8 + i + a * Math.PI / 3.0;
-                            float dx = (float)Math.Cos(ang) * r, dy = (float)Math.Sin(ang) * r;
-                            g.DrawLine(sp, sx - dx, sy - dy, sx + dx, sy + dy);
-                        }
+                        double a = -0.15 + (s / 6.0) * (Math.PI + 0.30);
+                        g.FillEllipse(stoneB, cx + (float)Math.Cos(a) * 32 - 5, cy + 14 + (float)Math.Sin(a) * 8 - 3, 10, 6);
                     }
                 }
-                using (LinearGradientBrush festBrush = new LinearGradientBrush(rect, Color.FromArgb(245, 48, 72), Color.FromArgb(32, 225, 118), (animTime * 40f) % 360f))
-                using (Pen festPen = new Pen(festBrush, 3f))
-                    g.DrawRectangle(festPen, 1, 1, rect.Width - 2, rect.Height - 2);
+                using (Pen logPen = new Pen(Color.FromArgb(125, 62, 28), 5f))
+                {
+                    g.DrawLine(logPen, cx - 26, cy + 16, cx + 26, cy + 8);
+                    g.DrawLine(logPen, cx - 26, cy + 8, cx + 26, cy + 16);
+                }
+                using (SolidBrush glow2 = new SolidBrush(Color.FromArgb((int)(160 * flick), 255, 138, 32)))
+                    g.FillEllipse(glow2, cx - 24, cy - 30, 48, 52);
+                using (SolidBrush core = new SolidBrush(Color.FromArgb(235, 255, 232, 135)))
+                    g.FillEllipse(core, cx - 11, cy - 17, 22, 28);
+                // Rising warm embers & forest fireflies
+                using (SolidBrush sparkB = new SolidBrush(Color.FromArgb(220, 255, 195, 72)))
+                {
+                    for (int i = 0; i < 16; i++)
+                    {
+                        float sx = cx + ((i - 8) * 14f) + (float)Math.Sin(animTime * 1.4f + i) * 12f;
+                        float sy = rect.Height - ((i * 21 + animTime * (12f + (i % 3) * 5f)) % rect.Height);
+                        g.FillEllipse(sparkB, sx, sy, 2.5f, 2.5f);
+                    }
+                }
             }
             else if (theme.Id == "pixel-snow")
             {

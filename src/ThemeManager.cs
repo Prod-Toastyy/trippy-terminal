@@ -42,8 +42,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.1.0";
-        public const string AssetsVersion = "2.1.0";
+        public const string AppVersion = "2.2.0";
+        public const string AssetsVersion = "2.2.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -227,13 +227,13 @@ namespace TrippyTerminal
 
             list.Add(MakeTheme(
                 "winter-campfire",
-                new string[] { "winter", "campfire", "fire", "christmas", "holiday" },
-                "Winter Campfire", "toastyy",
-                "Detailed 6-point crystal snowflakes + snowy pines + campfire + red/green UI",
+                new string[] { "campfire", "cozy", "fire", "winter", "winter-campfire" },
+                "Cozy Campfire", "toastyy",
+                "Starry forest clearing + stone campfire with dancing flames & rising embers",
                 "winter-campfire.hlsl", "agy-winter-campfire.js", null,
-                "#0A101D", "6", "winter",
-                Color.FromArgb(14, 26, 54), Color.FromArgb(228, 92, 24), Color.FromArgb(22, 168, 86),
-                Color.FromArgb(238, 84, 58)));
+                "#0D0B12", "6", "winter",
+                Color.FromArgb(18, 18, 36), Color.FromArgb(228, 92, 24), Color.FromArgb(255, 198, 72),
+                Color.FromArgb(238, 96, 44)));
 
             list.Add(MakeTheme(
                 "pixel-snow",
@@ -742,6 +742,91 @@ namespace TrippyTerminal
             File.WriteAllText(settingsPath, JsonHelper.PrettySerialize(root), Utf8NoBom);
         }
 
+        public static string GetStatuslineCommandForTheme(ThemeInfo theme)
+        {
+            EnsureBuiltInAssets(false);
+            string fileName = (theme != null && !string.IsNullOrEmpty(theme.StatuslineFileName))
+                ? theme.StatuslineFileName
+                : "trippy-statusline.js";
+            string statusPath = Path.Combine(ClaudeDir, fileName).Replace('\\', '/');
+            string cmd = "node " + statusPath;
+            if (theme != null && !string.IsNullOrEmpty(theme.StatuslineArgs))
+            {
+                cmd += " " + theme.StatuslineArgs;
+            }
+            return cmd;
+        }
+
+        public static string GetAgyStatuslineSlashCommand(ThemeInfo theme)
+        {
+            return "/statusline " + GetStatuslineCommandForTheme(theme);
+        }
+
+        public static void EnableClaudeStatuslineForTheme(ThemeInfo theme)
+        {
+            PatchClaudeStatusline(GetStatuslineCommandForTheme(theme));
+        }
+
+        public static bool IsClaudeStatuslineConfigured()
+        {
+            try
+            {
+                string settingsPath = Path.Combine(ClaudeDir, "settings.json");
+                if (!File.Exists(settingsPath)) return false;
+                Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(settingsPath, Utf8NoBom));
+                return root.ContainsKey("statusLine");
+            }
+            catch { return false; }
+        }
+
+        public static bool IsCodexStatusBarConfigured()
+        {
+            try
+            {
+                string codexCfg = Path.Combine(UserProfileDir, @".codex\config.toml");
+                if (!File.Exists(codexCfg)) return false;
+                string raw = File.ReadAllText(codexCfg, Utf8NoBom);
+                return raw.IndexOf("status_line", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return false; }
+        }
+
+        public static void EnableCodexStatusBar()
+        {
+            string codexDir = Path.Combine(UserProfileDir, ".codex");
+            Directory.CreateDirectory(codexDir);
+            string codexCfg = Path.Combine(codexDir, "config.toml");
+            string statusLineLine = "status_line = [\"model-with-reasoning\", \"context-remaining\", \"current-dir\", \"git-branch\"]";
+
+            string content = File.Exists(codexCfg) ? File.ReadAllText(codexCfg, Utf8NoBom) : "";
+            if (Regex.IsMatch(content, @"(?m)^\s*status_line\s*=.*$"))
+            {
+                content = Regex.Replace(content, @"(?m)^\s*status_line\s*=.*$", statusLineLine);
+            }
+            else if (Regex.IsMatch(content, @"(?m)^\s*\[tui\]\s*$"))
+            {
+                content = Regex.Replace(content, @"(?m)^\s*\[tui\]\s*$", "[tui]\n" + statusLineLine);
+            }
+            else
+            {
+                content = content.TrimEnd('\r', '\n');
+                if (content.Length > 0) content += "\n\n";
+                content += "[tui]\n" + statusLineLine + "\n";
+            }
+            File.WriteAllText(codexCfg, content, Utf8NoBom);
+        }
+
+        public static string GetAiCliSetupPrompt(string cliName, ThemeInfo theme)
+        {
+            string cmd = GetStatuslineCommandForTheme(theme);
+            string themeName = (theme != null) ? theme.DisplayName : "Trippy Terminal";
+            return "Set up my " + cliName + " status bar for the \"" + themeName + "\" theme from Trippy Terminal.\n"
+                + "1. If " + cliName + " supports an external statusline command (stdin JSON -> single-line ANSI truecolor output), configure it to run:\n"
+                + "   " + cmd + "\n"
+                + "2. If " + cliName + " does NOT support external statusline scripts, enable and configure its built-in status bar / footer to show my model, context usage, current directory, git branch, and time using colors matching \"" + themeName + "\".\n"
+                + "Please apply the config change automatically (or give me the exact slash command to run).";
+        }
+
         public static void RemoveClaudeStatusline()
         {
             string settingsPath = Path.Combine(ClaudeDir, "settings.json");
@@ -893,7 +978,7 @@ function prompt {
             {
                 return BuildGradientBoxPrompt(
                     "@(255,45,72),@(255,98,66),@(255,212,96),@(52,240,128),@(0,198,118),@(255,68,108)",
-                    0x2744, 0x1F525, false);
+                    0x1F332, 0x1F525, false);
             }
 
             if (style == "pixel-snow")

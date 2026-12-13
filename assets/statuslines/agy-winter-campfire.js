@@ -115,9 +115,9 @@ process.stdin.on('end', () => {
   const pctStr = `${ctxBg}${fgRgb(festiveRgb(basePhase + 0.52))} ${pct}%`;
 
   const boxes = [];
-  boxes.push(pillBox('\u2744', branch ? `${cwd} (${branch})` : cwd, 0.00));
+  boxes.push(pillBox('\u{1F332}', branch ? `${cwd} (${branch})` : cwd, 0.00));
   boxes.push(pillBox('\u{1F525}', `${bar}${pctStr}`, 0.34, true));
-  boxes.push(pillBox('\u{1F384}', model, 0.58));
+  boxes.push(pillBox('\u{1F3D5}', model, 0.58));
   boxes.push(pillBox('\u{1F552}', durStr ? `${dateStr} ${timeStr} \u00B7 ${durStr}` : `${dateStr} ${timeStr}`, 0.80));
 
   process.stdout.write(boxes.join(' '));

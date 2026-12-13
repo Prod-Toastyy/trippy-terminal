@@ -18,7 +18,7 @@ A lightweight Windows desktop app & CLI switcher for animated **Windows Terminal
 | Theme | CLI Command | Description |
 |---|---|---|
 | **Matrix Aurora** | `trippy matrix` | Mirrored half-width Japanese Katakana + digits/symbols/Latin rain over Aurora Borealis |
-| **Winter Campfire** | `trippy winter` | Rotating 6-point crystal snowflakes + snowy pine clearing + center campfire + red/green rainbow UI |
+| **Cozy Campfire** | `trippy campfire` | Starry pine forest clearing + stone fire ring + dancing flames & rising embers |
 | **Pixel Snow** | `trippy snow` | Detailed 8-bit crystal snowflake sprites + starlight + glittery snowflake bar |
 | **Trippy Aurora** | `trippy aurora` | Wavy neon aurora + RGB chromatic split + CRT scanlines + rainbow statusline |
 | **Midnight Fireworks** | `trippy fireworks` | Launching rockets bursting into radial sparkling fireworks & gravity-drooping glitter trails |
@@ -36,12 +36,20 @@ A lightweight Windows desktop app & CLI switcher for animated **Windows Terminal
 trippy              # Open the GUI
 trippy list         # List all themes & status
 trippy matrix       # Switch to Matrix Aurora (live!)
-trippy winter       # Switch to Winter Campfire (live!)
+trippy campfire     # Switch to Cozy Campfire (live!)
 trippy purple       # Switch to Purple Ocean Waves (live!)
 trippy bar on       # Turn on Stylized Status Bar
 trippy bar off      # Turn off Stylized Status Bar
 trippy default      # Reset Windows Terminal, prompt, and statusline to default
 ```
+
+## AI CLI Integration (Claude, Gemini, ChatGPT / Codex, agy)
+
+Your Windows Terminal shader already runs automatically inside every AI CLI. Click **AI CLI Setup...** in the Trippy Terminal app to enable the **Stylized Status Bar**:
+- **Claude Code (`claude`)**: 1-click auto-config (`~/.claude/settings.json`).
+- **ChatGPT / Codex CLI (`codex`)**: 1-click built-in TUI bar (`~/.codex/config.toml`) or copy tailored setup prompt.
+- **Antigravity (`agy`)**: 1-click copy `/statusline` command.
+- **Gemini CLI & Any Other AI CLI**: 1-click copy tailored setup prompt you can paste directly into the CLI.
 
 ## Submit Your Own Theme (Get Credited!)
 

@@ -18,7 +18,7 @@ namespace TrippyTerminalSetup
 {
     public class SetupForm : Form
     {
-        private const string AppVersion = "2.1.0";
+        private const string AppVersion = "2.2.0";
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         [DllImport("dwmapi.dll")]
