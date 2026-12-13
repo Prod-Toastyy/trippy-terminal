@@ -1,3 +1,4 @@
+#define TRIPPY_TEXT_BOXES 1
 // Cozy Campfire: Starry night forest clearing, pine silhouettes warmly rim-lit by
 // firelight, stone fire ring, crossed wooden logs, dancing flames, and rising embers.
 Texture2D shaderTexture;
@@ -95,6 +96,31 @@ float pineSilhouette(float2 uv, float xPos, float h, float w) {
     float tierW = w * (1.0 - t * 0.86) * (0.52 + 0.48 * (1.0 - tier));
     return 1.0 - smoothstep(tierW * 0.84, tierW, dx);
 }
+
+#if TRIPPY_TEXT_BOXES
+float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float m = 0.0;
+    [unroll]
+    for (int iy = -2; iy <= 2; iy++) {
+        [unroll]
+        for (int ix = -2; ix <= 2; ix++) {
+            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+                float2 off = float2((float)ix, (float)iy);
+                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
+                float dBg = length(s - Background.rgb);
+                float sl = dot(s, float3(0.299, 0.587, 0.114));
+                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
+                float w = saturate(1.0 - length(off * 0.48) * 0.92);
+                m = max(m, hit * w);
+            }
+        }
+    }
+    float boxFill = smoothstep(0.16, 0.46, m);
+    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+    return scene * lerp(1.0, 0.15, boxFill) + borderCol * boxBorder * 0.52;
+}
+#endif
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
@@ -214,6 +240,11 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     // Subtle warm fireflies drifting in the forest air
     float flies = fireflyLayer(uvAspect, 7.5, Time, 1.3) + fireflyLayer(uvAspect + 2.1, 10.5, Time * 0.85, 5.7) * 0.7;
     scene += float3(1.0, 0.86, 0.40) * saturate(flies) * 0.55;
+
+#if TRIPPY_TEXT_BOXES
+    float3 boxRim = lerp(float3(1.0, 0.48, 0.12), float3(1.0, 0.78, 0.30), 0.5 + 0.5 * sin(uv.x * 6.0 + Time * 1.4));
+    scene = applyTextBox(scene, uv, boxRim);
+#endif
 
     color += scene * bgMask;
 

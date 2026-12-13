@@ -1,3 +1,4 @@
+#define TRIPPY_TEXT_BOXES 1
 // Sakura Pink Neon: Dreamy hot-pink/magenta vapor glow, drifting tumbling cherry
 // blossom petals, soft pastel bokeh orbs, and rose-quartz bloom.
 Texture2D shaderTexture;
@@ -66,6 +67,31 @@ float bokehLayer(float2 uvAspect, float scale, float t, float seed) {
     return orb;
 }
 
+#if TRIPPY_TEXT_BOXES
+float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float m = 0.0;
+    [unroll]
+    for (int iy = -2; iy <= 2; iy++) {
+        [unroll]
+        for (int ix = -2; ix <= 2; ix++) {
+            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+                float2 off = float2((float)ix, (float)iy);
+                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
+                float dBg = length(s - Background.rgb);
+                float sl = dot(s, float3(0.299, 0.587, 0.114));
+                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
+                float w = saturate(1.0 - length(off * 0.48) * 0.92);
+                m = max(m, hit * w);
+            }
+        }
+    }
+    float boxFill = smoothstep(0.16, 0.46, m);
+    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+    return scene * lerp(1.0, 0.16, boxFill) + borderCol * boxBorder * 0.52;
+}
+#endif
+
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
     float aspect = Resolution.x / max(Resolution.y, 1.0);
@@ -102,6 +128,11 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
     float border = 1.0 - smoothstep(0.0, 0.011, edgeDist);
     scene += float3(1.0, 0.22, 0.68) * border * 0.40;
+
+#if TRIPPY_TEXT_BOXES
+    float3 boxRim = lerp(float3(1.0, 0.34, 0.74), float3(1.0, 0.76, 0.90), 0.5 + 0.5 * sin(uv.x * 5.5 + Time * 1.2));
+    scene = applyTextBox(scene, uv, boxRim);
+#endif
 
     color += scene * bgMask;
 

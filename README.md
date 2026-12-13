@@ -41,6 +41,8 @@ trippy campfire     # Switch to Cozy Campfire (live!)
 trippy purple       # Switch to Purple Ocean Waves (live!)
 trippy bar on       # Turn on Stylized Status Bar
 trippy bar off      # Turn off Stylized Status Bar
+trippy boxes on     # Turn on Frosted Text Boxes behind text & chat messages
+trippy boxes off    # Turn off Frosted Text Boxes (full unfiltered shader)
 trippy version      # Show installed version
 trippy update       # Check & install latest GitHub Release from CLI
 trippy default      # Reset Windows Terminal, prompt, and statusline to default

@@ -1,3 +1,4 @@
+#define TRIPPY_TEXT_BOXES 1
 // Volcanic Magma: Cracked dark obsidian basalt crust with pulsing molten lava fissures,
 // rising glowing embers, and subtle heat shimmer.
 Texture2D shaderTexture;
@@ -62,6 +63,31 @@ float emberLayer(float2 uvAspect, float scale, float speed, float t) {
     return glow * flicker;
 }
 
+#if TRIPPY_TEXT_BOXES
+float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float m = 0.0;
+    [unroll]
+    for (int iy = -2; iy <= 2; iy++) {
+        [unroll]
+        for (int ix = -2; ix <= 2; ix++) {
+            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+                float2 off = float2((float)ix, (float)iy);
+                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
+                float dBg = length(s - Background.rgb);
+                float sl = dot(s, float3(0.299, 0.587, 0.114));
+                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
+                float w = saturate(1.0 - length(off * 0.48) * 0.92);
+                m = max(m, hit * w);
+            }
+        }
+    }
+    float boxFill = smoothstep(0.16, 0.46, m);
+    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+    return scene * lerp(1.0, 0.15, boxFill) + borderCol * boxBorder * 0.52;
+}
+#endif
+
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
     float aspect = Resolution.x / max(Resolution.y, 1.0);
@@ -103,6 +129,11 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     // Rising ash sparks
     float embers = emberLayer(uvAspect, 16.0, 0.11, Time) + emberLayer(uvAspect + 3.4, 26.0, 0.17, Time + 6.0) * 0.7;
     scene += float3(1.0, 0.58, 0.14) * saturate(embers) * 0.85;
+
+#if TRIPPY_TEXT_BOXES
+    float3 boxRim = lerp(float3(1.0, 0.26, 0.06), float3(1.0, 0.68, 0.16), 0.5 + 0.5 * sin(uv.x * 5.0 + Time * 1.5));
+    scene = applyTextBox(scene, uv, boxRim);
+#endif
 
     color += scene * bgMask * 0.82;
 

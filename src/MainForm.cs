@@ -32,6 +32,7 @@ namespace TrippyTerminal
         private CheckBox chkWt;
         private CheckBox chkPrompt;
         private CheckBox chkStylizedBar;
+        private CheckBox chkTextBoxes;
         private Button btnApply;
         private Button btnDefault;
         private Button btnInstallFont;
@@ -63,7 +64,7 @@ namespace TrippyTerminal
         {
             this.skipAutoUpdate = skipAutoUpdate;
             this.Text = "Trippy Terminal v" + ThemeManager.AppVersion;
-            this.ClientSize = new Size(480, 446);
+            this.ClientSize = new Size(480, 470);
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -238,10 +239,22 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnAiCli);
 
+            // Frosted Text Boxes option row (live-toggles shader text boxes!)
+            chkTextBoxes = CreateCheckBox("Frosted Text Boxes behind text & chat messages (easier reading)", 20, 276, 440, ThemeManager.GetTextBoxesEnabled());
+            chkTextBoxes.ForeColor = Color.FromArgb(196, 238, 212);
+            chkTextBoxes.CheckedChanged += delegate
+            {
+                ThemeManager.SetTextBoxesEnabled(chkTextBoxes.Checked);
+                SetStatus(chkTextBoxes.Checked
+                    ? "Frosted Text Boxes ON (Windows Terminal updated live)."
+                    : "Frosted Text Boxes OFF (full unfiltered background).", false);
+            };
+            this.Controls.Add(chkTextBoxes);
+
             // Primary Action Buttons
             btnApply = new Button();
             btnApply.Text = "Apply Theme";
-            btnApply.Location = new Point(20, 286);
+            btnApply.Location = new Point(20, 310);
             btnApply.Size = new Size(228, 44);
             btnApply.FlatStyle = FlatStyle.Flat;
             btnApply.FlatAppearance.BorderSize = 0;
@@ -254,7 +267,7 @@ namespace TrippyTerminal
 
             btnDefault = new Button();
             btnDefault.Text = "Set to Default";
-            btnDefault.Location = new Point(260, 286);
+            btnDefault.Location = new Point(260, 310);
             btnDefault.Size = new Size(200, 44);
             btnDefault.FlatStyle = FlatStyle.Flat;
             btnDefault.FlatAppearance.BorderSize = 1;
@@ -269,7 +282,7 @@ namespace TrippyTerminal
 
             // Status Strip
             lblStatus = new Label();
-            lblStatus.Location = new Point(20, 342);
+            lblStatus.Location = new Point(20, 366);
             lblStatus.Size = new Size(440, 34);
             lblStatus.ForeColor = TextMuted;
             lblStatus.Font = new Font("Segoe UI", 8.8f);
@@ -277,7 +290,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblStatus);
 
             // Footer links: Shaders Folder | Submit a Theme | Refresh List
-            lnkFolder = CreateLink("Open Shaders Folder", 20, 386);
+            lnkFolder = CreateLink("Open Shaders Folder", 20, 410);
             lnkFolder.Click += delegate
             {
                 try
@@ -292,7 +305,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkFolder);
 
-            lnkSubmit = CreateLink("Submit a Theme (Get Credited)", 168, 386);
+            lnkSubmit = CreateLink("Submit a Theme (Get Credited)", 168, 410);
             lnkSubmit.LinkColor = Color.FromArgb(130, 238, 178);
             lnkSubmit.Click += delegate
             {
@@ -307,7 +320,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(lnkSubmit);
 
-            lnkRefresh = CreateLink("Refresh", 410, 386);
+            lnkRefresh = CreateLink("Refresh", 410, 410);
             lnkRefresh.Click += delegate
             {
                 LoadThemes(false);
@@ -317,7 +330,7 @@ namespace TrippyTerminal
             this.Controls.Add(lnkRefresh);
 
             lblVersion = new Label();
-            lblVersion.Location = new Point(20, 416);
+            lblVersion.Location = new Point(20, 440);
             lblVersion.Size = new Size(440, 18);
             lblVersion.ForeColor = Color.FromArgb(116, 124, 148);
             lblVersion.Font = new Font("Segoe UI", 8.0f);

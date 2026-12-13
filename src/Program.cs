@@ -95,7 +95,23 @@ namespace TrippyTerminal
                     Console.WriteLine("Version: v" + ThemeManager.AppVersion);
                     Console.WriteLine("Active theme: " + ThemeManager.GetActiveThemeId());
                     Console.WriteLine("Stylized status bar: " + (ThemeManager.GetStylizedStatusBarEnabled() ? "ON" : "OFF"));
+                    Console.WriteLine("Frosted text boxes: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
                     Console.WriteLine("JetBrainsMono Nerd Font: " + (ThemeManager.IsNerdFontInstalled() ? "Installed" : "Not installed"));
+                    return 0;
+                }
+
+                if (cmd == "--boxes" || cmd == "boxes" || cmd == "textboxes")
+                {
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Frosted text boxes are currently: " + (ThemeManager.GetTextBoxesEnabled() ? "ON" : "OFF"));
+                        Console.WriteLine("Usage: trippy boxes on | off");
+                        return 0;
+                    }
+                    string mode = args[1].Trim().ToLowerInvariant();
+                    bool on = (mode == "on" || mode == "true" || mode == "1" || mode == "enable");
+                    ThemeManager.SetTextBoxesEnabled(on);
+                    Console.WriteLine("Frosted text boxes turned " + (on ? "ON" : "OFF") + " (Windows Terminal updates live).");
                     return 0;
                 }
 
@@ -182,6 +198,7 @@ namespace TrippyTerminal
             Console.WriteLine("  trippy-terminal --list           List installed themes");
             Console.WriteLine("  trippy-terminal --apply <name>   Apply a theme (matrix, winter, fireworks, ...)");
             Console.WriteLine("  trippy-terminal --bar on|off     Toggle stylized status bar on/off");
+            Console.WriteLine("  trippy-terminal --boxes on|off   Toggle frosted text boxes behind text & chat");
             Console.WriteLine("  trippy-terminal --update         Check & install latest release from GitHub");
             Console.WriteLine("  trippy-terminal --version        Show current version");
             Console.WriteLine("  trippy-terminal --default        Reset terminal, prompt, and statusline to default");

@@ -1,3 +1,4 @@
+#define TRIPPY_TEXT_BOXES 1
 // Cyber Synthwave: Classic Outrun segmented neon sun, scrolling 3D perspective laser grid,
 // starry twilight sky, horizon glow, and CRT scanlines.
 Texture2D shaderTexture;
@@ -15,6 +16,31 @@ float hash21(float2 p) {
     p += dot(p, p + 45.32);
     return frac(p.x * p.y);
 }
+
+#if TRIPPY_TEXT_BOXES
+float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float m = 0.0;
+    [unroll]
+    for (int iy = -2; iy <= 2; iy++) {
+        [unroll]
+        for (int ix = -2; ix <= 2; ix++) {
+            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+                float2 off = float2((float)ix, (float)iy);
+                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
+                float dBg = length(s - Background.rgb);
+                float sl = dot(s, float3(0.299, 0.587, 0.114));
+                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
+                float w = saturate(1.0 - length(off * 0.48) * 0.92);
+                m = max(m, hit * w);
+            }
+        }
+    }
+    float boxFill = smoothstep(0.16, 0.46, m);
+    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+    return scene * lerp(1.0, 0.14, boxFill) + borderCol * boxBorder * 0.54;
+}
+#endif
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
@@ -84,6 +110,11 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     // Bright neon horizon laser line
     float horGlow = exp(-abs(uv.y - horizonY) * 55.0);
     scene += float3(1.0, 0.24, 0.72) * horGlow * 0.68;
+
+#if TRIPPY_TEXT_BOXES
+    float3 boxRim = lerp(float3(1.0, 0.18, 0.72), float3(0.08, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + Time * 1.1));
+    scene = applyTextBox(scene, uv, boxRim);
+#endif
 
     color += scene * bgMask * 0.88;
 

@@ -1,3 +1,4 @@
+#define TRIPPY_TEXT_BOXES 1
 // Pixel Snow v2: Detailed 8-bit pixel crystal snowflake sprites (5x5 ornate crystals,
 // 3x3 crosses/diamonds, and twinkling ice dust) over a starry night sky with CRT bloom.
 Texture2D shaderTexture;
@@ -74,6 +75,31 @@ float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float den
     return mask * twinkle;
 }
 
+#if TRIPPY_TEXT_BOXES
+float3 applyTextBox(float3 scene, float2 uv, float3 borderCol) {
+    float2 stepPx = float2(7.5, 6.0) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
+    float m = 0.0;
+    [unroll]
+    for (int iy = -2; iy <= 2; iy++) {
+        [unroll]
+        for (int ix = -2; ix <= 2; ix++) {
+            if (!(abs(ix) == 2 && abs(iy) == 2)) {
+                float2 off = float2((float)ix, (float)iy);
+                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
+                float dBg = length(s - Background.rgb);
+                float sl = dot(s, float3(0.299, 0.587, 0.114));
+                float hit = smoothstep(0.07, 0.20, max(dBg * 0.85, sl - 0.11));
+                float w = saturate(1.0 - length(off * 0.48) * 0.92);
+                m = max(m, hit * w);
+            }
+        }
+    }
+    float boxFill = smoothstep(0.16, 0.46, m);
+    float boxBorder = smoothstep(0.05, 0.20, m) * (1.0 - smoothstep(0.26, 0.50, m));
+    return scene * lerp(1.0, 0.16, boxFill) + borderCol * boxBorder * 0.50;
+}
+#endif
+
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = tex;
 
@@ -126,7 +152,12 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
                 + mid  * float3(0.84, 0.92, 1.00) * 0.88
                 + near * float3(1.00, 1.00, 1.00) * 0.98;
 
-    color += (scene + snow) * bgMask;
+    float3 combined = scene + snow;
+#if TRIPPY_TEXT_BOXES
+    float3 boxRim = lerp(float3(0.45, 0.72, 1.0), float3(0.82, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + Time * 1.1));
+    combined = applyTextBox(combined, uv, boxRim);
+#endif
+    color += combined * bgMask;
 
     // Soft phosphor bloom
     float2 bpx = 1.5 / max(Resolution, float2(1.0, 1.0));

@@ -42,8 +42,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.3.1";
-        public const string AssetsVersion = "2.3.1";
+        public const string AppVersion = "2.4.0";
+        public const string AssetsVersion = "2.4.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -468,6 +468,49 @@ namespace TrippyTerminal
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
 
+        public static bool GetTextBoxesEnabled()
+        {
+            Dictionary<string, object> state = ReadState();
+            object val;
+            if (state.TryGetValue("textBoxes", out val) && val is bool)
+            {
+                return (bool)val;
+            }
+            return true;
+        }
+
+        public static void SetTextBoxesEnabled(bool enabled)
+        {
+            Directory.CreateDirectory(AppStateDir);
+            Dictionary<string, object> state = ReadState();
+            state["textBoxes"] = enabled;
+            state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
+            SyncTextBoxesFlagOnShaders(enabled);
+        }
+
+        public static void SyncTextBoxesFlagOnShaders(bool enabled)
+        {
+            if (!Directory.Exists(ShadersDir)) return;
+            string replacement = enabled ? "#define TRIPPY_TEXT_BOXES 1" : "#define TRIPPY_TEXT_BOXES 0";
+            foreach (string file in Directory.GetFiles(ShadersDir, "*.hlsl"))
+            {
+                try
+                {
+                    string raw = File.ReadAllText(file, Encoding.ASCII);
+                    if (Regex.IsMatch(raw, @"(?m)^#define\s+TRIPPY_TEXT_BOXES\s+[01]\s*$"))
+                    {
+                        string updated = Regex.Replace(raw, @"(?m)^#define\s+TRIPPY_TEXT_BOXES\s+[01]\s*$", replacement);
+                        if (updated != raw)
+                        {
+                            File.WriteAllText(file, updated, Encoding.ASCII);
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
         public static string GetActiveThemeId()
         {
             Dictionary<string, object> state = ReadState();
@@ -562,6 +605,7 @@ namespace TrippyTerminal
 
             if (shouldOverwrite)
             {
+                SyncTextBoxesFlagOnShaders(GetTextBoxesEnabled());
                 SaveState(GetActiveThemeId(), AssetsVersion, null);
             }
         }
@@ -585,6 +629,7 @@ namespace TrippyTerminal
             if (theme == null) throw new ArgumentNullException("theme");
 
             EnsureBuiltInAssets(false);
+            SyncTextBoxesFlagOnShaders(GetTextBoxesEnabled());
             List<string> notes = new List<string>();
 
             if (applyWt)
