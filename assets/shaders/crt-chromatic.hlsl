@@ -3,6 +3,8 @@
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
+#define TRIPPY_ANIM_SPEED 1.00
+// Trippy Aurora: Silky animated neon purple/cyan/pink aurora waves + subtle CRT bloom.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -15,7 +17,7 @@ cbuffer PixelShaderSettings {
 
 float2 applyWavyUv(float2 uv) {
 #if TRIPPY_WAVY_TEXT
-    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+    uv.x += sin(uv.y * 18.0 + Time * TRIPPY_ANIM_SPEED * 1.6) * 0.00075;
 #endif
     return uv;
 }
@@ -23,7 +25,7 @@ float2 applyWavyUv(float2 uv) {
 float4 sampleTerminalCrt(float2 uv) {
     float4 base = shaderTexture.Sample(samplerState, uv);
     if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
-    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float shift = (1.5 + 0.5 * sin(Time * TRIPPY_ANIM_SPEED * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     return float4(r, base.g, b, base.a);
@@ -42,7 +44,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
     float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
@@ -62,11 +63,8 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
             float2 p1 = uv + d * dists[i] * px;
             float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
             float sl = dot(s, float3(0.299, 0.587, 0.114));
-            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
             float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
             if (ink > 0.01) {
-                // Reject solid filled blocks / pixel-art / banners / big emojis:
-                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
                 float2 dn = normalize(d);
                 float2 perp = float2(-dn.y, dn.x);
                 float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
@@ -83,7 +81,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         }
 
         if (shadow > 0.01) {
-            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
             float hRule = 0.0;
             float rOffs[2] = { -1.25, 1.25 };
             [unroll]
@@ -104,7 +101,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
                 hRule = max(hRule, max(both, oneSide));
             }
 
-            // Reject continuous vertical CLI box borders
             float vRule = 0.0;
             [unroll]
             for (int c = 0; c < 2; c++) {
@@ -132,6 +128,7 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
+    float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
 
     float4 src = sampleTerminalCrt(uv);
@@ -139,8 +136,8 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float a = src.a;
 
     // Live animated neon aurora waves behind dark background pixels
-    float w1 = sin(uv.x * 3.5 + Time * 0.55 + sin(uv.y * 2.5 - Time * 0.35));
-    float w2 = cos(uv.y * 4.0 - Time * 0.45 + cos(uv.x * 3.0 + Time * 0.25));
+    float w1 = sin(uv.x * 3.5 + t * 0.55 + sin(uv.y * 2.5 - t * 0.35));
+    float w2 = cos(uv.y * 4.0 - t * 0.45 + cos(uv.x * 3.0 + t * 0.25));
     float wave = 0.5 + 0.5 * sin((w1 + w2) * 1.8);
 
     float3 colPurple = float3(0.22, 0.02, 0.34);
@@ -148,17 +145,17 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float3 colPink   = float3(0.32, 0.02, 0.22);
 
     float3 aurora = lerp(colPurple, colCyan, wave);
-    aurora = lerp(aurora, colPink, 0.5 + 0.5 * sin(uv.x * 2.2 - Time * 0.4));
+    aurora = lerp(aurora, colPink, 0.5 + 0.5 * sin(uv.x * 2.2 - t * 0.4));
 
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.5);
     float3 bgScene = aurora * 0.65;
-    float3 boxRim = lerp(float3(0.76, 0.28, 1.0), float3(0.08, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + Time * 1.2));
+    float3 boxRim = lerp(float3(0.76, 0.28, 1.0), float3(0.08, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + t * 1.2));
     float _boxIn = 0.0;
     color = applyTextBox(color, bgScene, bgMask, uv, boxRim, _boxIn);
 
     // Soft phosphor bloom
-    float2 px = 1.5 / Resolution;
+    float2 px = 1.5 / max(Resolution, float2(1.0, 1.0));
     float3 blur = (
         shaderTexture.Sample(samplerState, uv + float2(px.x, 0.0)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(px.x, 0.0)).rgb +
@@ -169,5 +166,5 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
 
     color = applyCrtScanlines(color, uv);
 
-    return float4(color, a);
+    return float4(saturate(color), a);
 }

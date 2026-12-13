@@ -19,7 +19,7 @@ namespace TrippyTerminalSetup
 {
     public class SetupForm : Form
     {
-        private const string AppVersion = "2.13.1";
+        private const string AppVersion = "2.14.0";
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
         [DllImport("dwmapi.dll")]
@@ -595,7 +595,7 @@ function trippy {
         return
     }
     $cmd = $ArgsList[0].ToLowerInvariant()
-    if ($cmd -in @(""list"", ""-l"", ""--list"", ""status"", ""--status"", ""help"", ""-h"", ""--help"", ""bar"", ""--bar"", ""statusbar"", ""boxes"", ""--boxes"", ""textboxes"", ""shadow"", ""wavy"", ""--wavy"", ""crt"", ""--crt"", ""version"", ""-v"", ""--version"", ""update"", ""--update"")) {
+    if ($cmd -in @(""list"", ""-l"", ""--list"", ""status"", ""--status"", ""help"", ""-h"", ""--help"", ""bar"", ""--bar"", ""statusbar"", ""boxes"", ""--boxes"", ""textboxes"", ""shadow"", ""wavy"", ""--wavy"", ""crt"", ""--crt"", ""speed"", ""--speed"", ""version"", ""-v"", ""--version"", ""update"", ""--update"")) {
         $p = Start-Process -FilePath $exe -ArgumentList $ArgsList -NoNewWindow -Wait -PassThru
         return
     }

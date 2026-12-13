@@ -3,8 +3,9 @@
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
-// RGB Hyperdrive: Full-spectrum neon RGB plasma waves + hyperspace warp star streaks
-// + dynamic RGB chromatic split + rainbow prism border.
+#define TRIPPY_ANIM_SPEED 1.00
+// RGB Hyperdrive (Revamped): Silky full-spectrum neon RGB plasma waves + smooth hyperspace
+// warp streaks + rainbow prism edge glow, tuned for vibrant readability.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -30,24 +31,24 @@ float3 rainbow(float h) {
 float warpStars(float2 p, float t) {
     float r = length(p);
     float a = atan2(p.y, p.x);
-    float sectors = 48.0;
+    float sectors = 44.0;
     float sectorId = floor((a + 3.14159265) / 6.2831853 * sectors);
     float sectorFrac = frac((a + 3.14159265) / 6.2831853 * sectors) - 0.5;
 
     float rnd = hash21(float2(sectorId, 17.3));
-    float z = frac(rnd - t * (0.45 + rnd * 0.55));
+    float z = frac(rnd - t * (0.36 + rnd * 0.44));
     float radial = (1.0 - z) * 0.95;
 
     float dRadial = abs(r - radial);
-    float streakLen = 0.03 + (1.0 - z) * 0.14;
-    float inStreak = (1.0 - smoothstep(0.0, streakLen, dRadial)) * (1.0 - smoothstep(0.0, 0.16, abs(sectorFrac)));
-    float fadeCenter = smoothstep(0.05, 0.24, r);
+    float streakLen = 0.03 + (1.0 - z) * 0.13;
+    float inStreak = exp(-dRadial / max(streakLen * 0.45, 0.005)) * exp(-sectorFrac * sectorFrac * 68.0);
+    float fadeCenter = smoothstep(0.06, 0.26, r);
     return inStreak * fadeCenter * (1.0 - z);
 }
 
 float2 applyWavyUv(float2 uv) {
 #if TRIPPY_WAVY_TEXT
-    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+    uv.x += sin(uv.y * 18.0 + Time * TRIPPY_ANIM_SPEED * 1.6) * 0.00075;
 #endif
     return uv;
 }
@@ -55,7 +56,7 @@ float2 applyWavyUv(float2 uv) {
 float4 sampleTerminalCrt(float2 uv) {
     float4 base = shaderTexture.Sample(samplerState, uv);
     if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
-    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float shift = (1.5 + 0.5 * sin(Time * TRIPPY_ANIM_SPEED * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     return float4(r, base.g, b, base.a);
@@ -74,7 +75,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
     float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
@@ -94,11 +94,8 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
             float2 p1 = uv + d * dists[i] * px;
             float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
             float sl = dot(s, float3(0.299, 0.587, 0.114));
-            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
             float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
             if (ink > 0.01) {
-                // Reject solid filled blocks / pixel-art / banners / big emojis:
-                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
                 float2 dn = normalize(d);
                 float2 perp = float2(-dn.y, dn.x);
                 float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
@@ -115,7 +112,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         }
 
         if (shadow > 0.01) {
-            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
             float hRule = 0.0;
             float rOffs[2] = { -1.25, 1.25 };
             [unroll]
@@ -136,7 +132,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
                 hRule = max(hRule, max(both, oneSide));
             }
 
-            // Reject continuous vertical CLI box borders
             float vRule = 0.0;
             [unroll]
             for (int c = 0; c < 2; c++) {
@@ -164,6 +159,7 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
+    float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
     float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
@@ -175,26 +171,26 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.3);
 
-    // Swirling full-spectrum RGB plasma
-    float v1 = sin(p.x * 4.5 + Time * 0.9);
-    float v2 = sin(p.y * 5.0 - Time * 0.7);
-    float v3 = sin((p.x + p.y) * 3.8 + Time * 0.6);
-    float v4 = sin(length(p) * 7.0 - Time * 1.4);
-    float plasmaHue = frac((v1 + v2 + v3 + v4) * 0.14 + Time * 0.08);
-    float3 plasma = rainbow(plasmaHue) * 0.22;
+    // Swirling full-spectrum RGB plasma (smooth & balanced behind text)
+    float v1 = sin(p.x * 4.2 + t * 0.72);
+    float v2 = sin(p.y * 4.6 - t * 0.58);
+    float v3 = sin((p.x + p.y) * 3.5 + t * 0.48);
+    float v4 = sin(length(p) * 6.5 - t * 1.15);
+    float plasmaHue = frac((v1 + v2 + v3 + v4) * 0.14 + t * 0.06);
+    float3 plasma = rainbow(plasmaHue) * 0.20;
 
-    // Hyperspace rainbow star streaks (2 layers)
-    float s1 = warpStars(p, Time * 0.9);
-    float s2 = warpStars(float2(p.x * 1.2, p.y * 1.2), Time * 1.35 + 3.7);
-    float3 warpCol = rainbow(frac(atan2(p.y, p.x) / 6.283185 + Time * 0.25)) * (s1 * 0.85 + s2 * 0.55);
+    // Smooth hyperspace rainbow star streaks (2 layers)
+    float s1 = warpStars(p, t * 0.80);
+    float s2 = warpStars(float2(p.x * 1.2, p.y * 1.2), t * 1.15 + 3.7);
+    float3 warpCol = rainbow(frac(atan2(p.y, p.x) / 6.283185 + t * 0.20)) * (s1 * 0.68 + s2 * 0.42);
 
     // Animated RGB prism edge glow
     float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
     float border = 1.0 - smoothstep(0.0, 0.014, edgeDist);
-    float3 borderCol = rainbow(frac((uv.x + uv.y) * 1.2 - Time * 0.35)) * border * 0.58;
+    float3 borderCol = rainbow(frac((uv.x + uv.y) * 1.2 - t * 0.28)) * border * 0.52;
 
-    float3 scene = float3(0.02, 0.02, 0.04) + plasma + warpCol + borderCol;
-    float3 boxRim = rainbow(frac((uv.x * 0.8 + uv.y * 0.5) - Time * 0.28));
+    float3 scene = float3(0.016, 0.016, 0.032) + plasma + warpCol + borderCol;
+    float3 boxRim = rainbow(frac((uv.x * 0.8 + uv.y * 0.5) - t * 0.28));
     float _boxIn = 0.0;
     color = applyTextBox(color, scene, bgMask, uv, boxRim, _boxIn);
 

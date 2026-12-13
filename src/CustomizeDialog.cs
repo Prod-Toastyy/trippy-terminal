@@ -20,6 +20,8 @@ namespace TrippyTerminal
         private Label lblOpacityVal;
         private TrackBar trkFontSize;
         private Label lblFontVal;
+        private TrackBar trkSpeed;
+        private Label lblSpeedVal;
         private CheckBox chkAcrylic;
         private CheckBox chkSlimEdges;
         private CheckBox chkHideBanner;
@@ -41,7 +43,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
-            this.ClientSize = UiTheme.Sz(680, 682);
+            this.ClientSize = UiTheme.Sz(680, 704);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -68,10 +70,10 @@ namespace TrippyTerminal
             this.Controls.Add(hdr);
 
             // === CARD 1: VISUALS, CRT & READABILITY (clean 2-column layout) ===
-            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 406);
+            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 428);
             this.Controls.Add(cardVis);
 
-            cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_crt_&_readability", 16, 10, 600));
+            cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_speed_&_crt", 16, 10, 600));
 
             // Row 1: Text Visibility Shadow checkbox + Wavy Text dropdown
             AddSmallLabel(cardVis, "text_visibility (optional):", 16, 36, 296);
@@ -83,38 +85,39 @@ namespace TrippyTerminal
             cardVis.Controls.Add(cmbWavy);
 
             // Row 2: Shader Brightness + CRT Slider
-            AddSliderCell(cardVis, "shader_brightness", 16, 98, 296, 20, 100, out trkIntensity, out lblIntensityVal, "%");
-            AddSliderCell(cardVis, "crt_effect (scanlines + rgb)", 328, 98, 296, 0, 100, out trkCrt, out lblCrtVal, "%");
+            AddSliderCell(cardVis, "shader_brightness", 16, 96, 296, 20, 100, out trkIntensity, out lblIntensityVal, "%");
+            AddSliderCell(cardVis, "crt_effect (scanlines + rgb)", 328, 96, 296, 0, 100, out trkCrt, out lblCrtVal, "%");
 
             // Row 3: Phosphor Bloom + Window Opacity
-            AddSliderCell(cardVis, "phosphor_bloom", 16, 158, 296, 0, 100, out trkBloom, out lblBloomVal, "%");
-            AddSliderCell(cardVis, "window_opacity", 328, 158, 296, 40, 100, out trkOpacity, out lblOpacityVal, "%");
+            AddSliderCell(cardVis, "phosphor_bloom", 16, 154, 296, 0, 100, out trkBloom, out lblBloomVal, "%");
+            AddSliderCell(cardVis, "window_opacity", 328, 154, 296, 40, 100, out trkOpacity, out lblOpacityVal, "%");
 
-            // Row 4: Font Size + Acrylic Blur checkbox
-            AddSliderCell(cardVis, "terminal_font_size", 16, 218, 296, 9, 18, out trkFontSize, out lblFontVal, " pt");
+            // Row 4: Font Size + Animation Speed Slider
+            AddSliderCell(cardVis, "terminal_font_size", 16, 212, 296, 9, 18, out trkFontSize, out lblFontVal, " pt");
+            AddSliderCell(cardVis, "animation_speed", 328, 212, 296, 10, 200, out trkSpeed, out lblSpeedVal, "%");
 
-            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (WT glass)", 328, 232, 296, 26, false, UiTheme.Surface, UiTheme.LofiSky);
+            // Row 5: Checkboxes (Acrylic, Slim edges, Hide PS banner, VS Code sync & direct visuals)
+            chkAcrylic = UiTheme.CreateCheck("enable_acrylic_blur (Windows Terminal frosted glass)", 16, 272, 608, 22, false, UiTheme.Surface, UiTheme.LofiSky);
             chkAcrylic.CheckedChanged += delegate
             {
                 if (chkAcrylic.Checked && trkOpacity.Value == 100) trkOpacity.Value = 85;
             };
             cardVis.Controls.Add(chkAcrylic);
 
-            // Row 5: Slim edges, Hide PS banner, VS Code Terminal sync
-            chkSlimEdges = UiTheme.CreateCheck("slim_borderless_edges (0px padding, hide scrollbar & tabs)", 16, 276, 608, 22, true, UiTheme.Surface, UiTheme.TextPrimary);
+            chkSlimEdges = UiTheme.CreateCheck("slim_borderless_edges (0px padding, hide scrollbar & tabs)", 16, 296, 608, 22, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkSlimEdges);
 
-            chkHideBanner = UiTheme.CreateCheck("hide_ps_copyright_banner (adds -NoLogo to PowerShell)", 16, 300, 608, 22, true, UiTheme.Surface, UiTheme.TextPrimary);
+            chkHideBanner = UiTheme.CreateCheck("hide_ps_copyright_banner (adds -NoLogo to PowerShell)", 16, 320, 608, 22, true, UiTheme.Surface, UiTheme.TextPrimary);
             cardVis.Controls.Add(chkHideBanner);
 
             bool hasVsCode = ThemeManager.FindVsCodeSettingsPaths().Count > 0;
             string vsLabel = hasVsCode
                 ? "sync_vs_code_terminal (Nerd Font, theme colors, cursor & -NoLogo)"
                 : "sync_vs_code_terminal (VS Code not detected yet)";
-            chkVsCode = UiTheme.CreateCheck(vsLabel, 16, 324, 608, 22, true, UiTheme.Surface, UiTheme.LofiMint);
+            chkVsCode = UiTheme.CreateCheck(vsLabel, 16, 344, 608, 22, true, UiTheme.Surface, UiTheme.LofiMint);
             cardVis.Controls.Add(chkVsCode);
 
-            chkVsCodeAnim = UiTheme.CreateCheck("vscode_animated_visuals (direct patch — no extension needed!)", 16, 352, 608, 24, false, UiTheme.Surface, UiTheme.LofiPeach);
+            chkVsCodeAnim = UiTheme.CreateCheck("vscode_animated_visuals (direct patch — no extension needed!)", 16, 370, 608, 24, false, UiTheme.Surface, UiTheme.LofiPeach);
             chkVsCodeAnim.CheckedChanged += delegate
             {
                 if (chkVsCodeAnim.Checked)
@@ -127,7 +130,7 @@ namespace TrippyTerminal
 
             Label lblVsNote = new Label();
             lblVsNote.UseMnemonic = false;
-            lblVsNote.Location = UiTheme.Pt(36, 378);
+            lblVsNote.Location = UiTheme.Pt(36, 396);
             lblVsNote.Size = UiTheme.Sz(588, 18);
             lblVsNote.ForeColor = UiTheme.TextDim;
             lblVsNote.Font = UiTheme.Mono(7.4f);
@@ -135,7 +138,7 @@ namespace TrippyTerminal
             cardVis.Controls.Add(lblVsNote);
 
             // === CARD 2: APP & STATUS BAR PREFERENCES ===
-            Panel cardPref = UiTheme.CreateCard(20, 490, 640, 112);
+            Panel cardPref = UiTheme.CreateCard(20, 512, 640, 112);
             this.Controls.Add(cardPref);
 
             cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. status_bar_&_app_preferences", 16, 10, 420));
@@ -172,7 +175,7 @@ namespace TrippyTerminal
             // Feedback line
             lblFeedback = new Label();
             lblFeedback.UseMnemonic = false;
-            lblFeedback.Location = UiTheme.Pt(20, 610);
+            lblFeedback.Location = UiTheme.Pt(20, 632);
             lblFeedback.Size = UiTheme.Sz(640, 22);
             lblFeedback.ForeColor = UiTheme.TextMuted;
             lblFeedback.Font = UiTheme.Mono(7.8f);
@@ -180,7 +183,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Buttons
-            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 638, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 660, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
@@ -188,11 +191,11 @@ namespace TrippyTerminal
                 def.StylizedStatusBar = ThemeManager.GetPreferences().StylizedStatusBar;
                 LoadFromPrefs(def);
                 ThemeManager.ApplyPreferencesLive(def);
-                ShowFeedback("[ok] restored defaults (text_shadow=off, crt=45%, wavy=auto).", false);
+                ShowFeedback("[ok] restored defaults (speed=100%, crt=45%, text_shadow=off).", false);
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 638, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 660, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
             btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
@@ -210,7 +213,7 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 638, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 660, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
@@ -312,6 +315,8 @@ namespace TrippyTerminal
             lblOpacityVal.Text = trkOpacity.Value + "%";
             trkFontSize.Value = Math.Max(trkFontSize.Minimum, Math.Min(trkFontSize.Maximum, prefs.FontSize));
             lblFontVal.Text = trkFontSize.Value + " pt";
+            trkSpeed.Value = Math.Max(trkSpeed.Minimum, Math.Min(trkSpeed.Maximum, prefs.AnimationSpeed));
+            lblSpeedVal.Text = trkSpeed.Value + "%";
             chkAcrylic.Checked = prefs.UseAcrylic;
             chkSlimEdges.Checked = prefs.SlimEdgesNoScrollbar;
             chkHideBanner.Checked = prefs.HidePowerShellBanner;
@@ -331,6 +336,7 @@ namespace TrippyTerminal
             prefs.BloomStrength = trkBloom.Value;
             prefs.WindowOpacity = trkOpacity.Value;
             prefs.FontSize = trkFontSize.Value;
+            prefs.AnimationSpeed = trkSpeed.Value;
             prefs.UseAcrylic = chkAcrylic.Checked;
             prefs.SlimEdgesNoScrollbar = chkSlimEdges.Checked;
             prefs.HidePowerShellBanner = chkHideBanner.Checked;

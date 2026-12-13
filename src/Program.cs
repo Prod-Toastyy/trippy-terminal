@@ -153,6 +153,27 @@ namespace TrippyTerminal
                     return 0;
                 }
 
+                if (cmd == "--speed" || cmd == "speed")
+                {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Animation speed: " + prefs.AnimationSpeed + "%");
+                        Console.WriteLine("Usage: trippy speed <10-200>");
+                        return 0;
+                    }
+                    int val;
+                    if (!int.TryParse(args[1].Trim().TrimEnd('%'), out val))
+                    {
+                        Console.WriteLine("Usage: trippy speed <10-200>");
+                        return 1;
+                    }
+                    prefs.AnimationSpeed = Math.Max(10, Math.Min(200, val));
+                    ThemeManager.ApplyPreferencesLive(prefs);
+                    Console.WriteLine("Animation speed set to " + prefs.AnimationSpeed + "% (Windows Terminal updates live).");
+                    return 0;
+                }
+
                 if (cmd == "--bar" || cmd == "bar" || cmd == "statusbar")
                 {
                     if (args.Length < 2)

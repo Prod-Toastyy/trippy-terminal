@@ -50,6 +50,7 @@ namespace TrippyTerminal
         public int BackgroundIntensity;    // 20..100
         public int BloomStrength;          // 0..100
         public int CrtStrength;            // 0..100
+        public int AnimationSpeed;         // 10..200 (100 = 1.0x)
         public string WavyTextMode;        // "auto" (default), "on", "off"
         public bool UseAcrylic;
         public int WindowOpacity;          // 40..100
@@ -67,6 +68,7 @@ namespace TrippyTerminal
             BackgroundIntensity = 85;
             BloomStrength = 70;
             CrtStrength = 45;
+            AnimationSpeed = 100;
             WavyTextMode = "auto";
             UseAcrylic = false;
             WindowOpacity = 100;
@@ -106,8 +108,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.13.1";
-        public const string AssetsVersion = "2.13.1";
+        public const string AppVersion = "2.14.0";
+        public const string AssetsVersion = "2.14.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -563,6 +565,7 @@ namespace TrippyTerminal
             prefs.BackgroundIntensity = ClampInt(GetInt(state, "backgroundIntensity", 85), 20, 100);
             prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
             prefs.CrtStrength = ClampInt(GetInt(state, "crtStrength", 45), 0, 100);
+            prefs.AnimationSpeed = ClampInt(GetInt(state, "animationSpeed", 100), 10, 200);
             prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 40, 100);
             prefs.FontSize = ClampInt(GetInt(state, "fontSize", 11), 9, 18);
 
@@ -598,6 +601,7 @@ namespace TrippyTerminal
             state["backgroundIntensity"] = ClampInt(prefs.BackgroundIntensity, 20, 100);
             state["bloomStrength"] = ClampInt(prefs.BloomStrength, 0, 100);
             state["crtStrength"] = ClampInt(prefs.CrtStrength, 0, 100);
+            state["animationSpeed"] = ClampInt(prefs.AnimationSpeed, 10, 200);
             state["wavyTextMode"] = prefs.WavyTextMode ?? "auto";
             state["useAcrylic"] = prefs.UseAcrylic;
             state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
@@ -728,6 +732,7 @@ namespace TrippyTerminal
             string bgVal = (ClampInt(prefs.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
             string bloomVal = (ClampInt(prefs.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
             string crtVal = (ClampInt(prefs.CrtStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string speedVal = (ClampInt(prefs.AnimationSpeed, 10, 200) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
 
             foreach (string file in Directory.GetFiles(ShadersDir, "*.hlsl"))
             {
@@ -757,6 +762,10 @@ namespace TrippyTerminal
                     if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$"))
                     {
                         updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$", "#define TRIPPY_WAVY_TEXT " + wavyNum);
+                    }
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$"))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_ANIM_SPEED\s+[0-9.]+\s*$", "#define TRIPPY_ANIM_SPEED " + speedVal);
                     }
                     if (updated != raw)
                     {
@@ -845,6 +854,7 @@ namespace TrippyTerminal
             double intensity = (prefs != null ? ClampInt(prefs.BackgroundIntensity, 20, 100) : 85) / 100.0;
             double crt = (prefs != null ? ClampInt(prefs.CrtStrength, 0, 100) : 45) / 100.0;
             double bloom = (prefs != null ? ClampInt(prefs.BloomStrength, 0, 100) : 70) / 100.0;
+            double speed = (prefs != null ? ClampInt(prefs.AnimationSpeed, 10, 200) : 100) / 100.0;
             bool wavy = (prefs != null) && (ResolveWavyForShader(shaderFile, prefs.WavyTextMode) == 1);
 
             string cfgJson = "{\n"
@@ -853,6 +863,7 @@ namespace TrippyTerminal
                 + "  \"intensity\": " + intensity.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
                 + "  \"crt\": " + crt.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
                 + "  \"bloom\": " + bloom.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
+                + "  \"speed\": " + speed.ToString("0.00", CultureInfo.InvariantCulture) + ",\n"
                 + "  \"wavy\": " + (wavy ? "true" : "false") + "\n"
                 + "}\n";
 

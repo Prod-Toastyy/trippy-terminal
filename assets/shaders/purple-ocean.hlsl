@@ -3,8 +3,9 @@
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
-// Purple Ocean Waves: Deep royal violet twilight sky with glowing lavender moon,
-// twinkling stars, and 5 layered animated purple water waves with shimmering seafoam crests.
+#define TRIPPY_ANIM_SPEED 1.00
+// Purple Ocean Waves (Revamped): Deep royal violet twilight sky, glowing lavender moon,
+// pinpoint circular stars (zero squares!), and 5 silky anti-aliased animated ocean waves.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -21,9 +22,27 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
+// Smooth pinpoint circular starfield (never draws square cells!)
+float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t, float seed) {
+    float2 st = uvAspect * gridScale;
+    float2 id = floor(st);
+    float2 gv = frac(st) - 0.5;
+    float rnd = hash21(id + seed);
+    if (rnd < density) return float3(0.0, 0.0, 0.0);
+
+    float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.62;
+    float d = length(gv - off);
+    float size = lerp(0.025, 0.056, frac(rnd * 29.3));
+    float core = exp(-d * d / (size * size * 0.25));
+    float halo = exp(-d / (size * 1.45)) * 0.28;
+    float tw = 0.55 + 0.45 * sin(t * (1.7 + frac(rnd * 7.1) * 2.1) + rnd * 62.8);
+    float3 starCol = lerp(float3(0.84, 0.78, 1.0), float3(1.0, 0.88, 0.96), frac(rnd * 17.3));
+    return starCol * (core + halo) * tw;
+}
+
 float2 applyWavyUv(float2 uv) {
 #if TRIPPY_WAVY_TEXT
-    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+    uv.x += sin(uv.y * 18.0 + Time * TRIPPY_ANIM_SPEED * 1.6) * 0.00075;
 #endif
     return uv;
 }
@@ -31,7 +50,7 @@ float2 applyWavyUv(float2 uv) {
 float4 sampleTerminalCrt(float2 uv) {
     float4 base = shaderTexture.Sample(samplerState, uv);
     if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
-    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float shift = (1.5 + 0.5 * sin(Time * TRIPPY_ANIM_SPEED * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     return float4(r, base.g, b, base.a);
@@ -50,7 +69,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
     float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
@@ -70,11 +88,8 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
             float2 p1 = uv + d * dists[i] * px;
             float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
             float sl = dot(s, float3(0.299, 0.587, 0.114));
-            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
             float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
             if (ink > 0.01) {
-                // Reject solid filled blocks / pixel-art / banners / big emojis:
-                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
                 float2 dn = normalize(d);
                 float2 perp = float2(-dn.y, dn.x);
                 float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
@@ -91,7 +106,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         }
 
         if (shadow > 0.01) {
-            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
             float hRule = 0.0;
             float rOffs[2] = { -1.25, 1.25 };
             [unroll]
@@ -112,7 +126,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
                 hRule = max(hRule, max(both, oneSide));
             }
 
-            // Reject continuous vertical CLI box borders
             float vRule = 0.0;
             [unroll]
             for (int c = 0; c < 2; c++) {
@@ -140,8 +153,10 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
+    float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
+    float2 uvAspect = float2(uv.x * aspect, uv.y);
     float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
 
     float4 src = sampleTerminalCrt(uv);
@@ -150,64 +165,61 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float bgMask = saturate(1.0 - luma * 3.3);
 
     // Royal violet -> twilight amethyst -> ultraviolet horizon sky
-    float3 skyTop = float3(0.04, 0.015, 0.12);
-    float3 skyMid = float3(0.14, 0.04, 0.28);
-    float3 skyHor = float3(0.30, 0.09, 0.44);
+    float3 skyTop = float3(0.036, 0.014, 0.11);
+    float3 skyMid = float3(0.13, 0.038, 0.26);
+    float3 skyHor = float3(0.28, 0.085, 0.42);
     float3 scene = lerp(skyTop, skyMid, smoothstep(0.0, 0.42, uv.y));
     scene = lerp(scene, skyHor, smoothstep(0.32, 0.54, uv.y));
 
-    // Twinkling twilight stars in the upper sky
-    if (uv.y < 0.52) {
-        float2 sc = floor(uv * float2(95.0, 50.0));
-        float sr = hash21(sc + 14.3);
-        if (sr > 0.965) {
-            float tw = 0.45 + 0.55 * sin(Time * 2.8 + sr * 45.0);
-            scene += float3(0.86, 0.78, 1.0) * tw * 0.48 * (1.0 - smoothstep(0.35, 0.52, uv.y));
-        }
+    // Smooth pinpoint twinkling twilight stars (zero squares!)
+    float starFade = 1.0 - smoothstep(0.34, 0.54, uv.y);
+    if (starFade > 0.001) {
+        scene += (smoothStarLayer(uvAspect, 19.0, 0.84, t, 14.3) * 0.52
+                + smoothStarLayer(uvAspect + 2.3, 33.0, 0.88, t * 0.85, 51.9) * 0.34) * starFade;
     }
 
     // Glowing lavender full moon reflected over the horizon
     float2 moonPos = float2(0.0, 0.14);
     float mDist = length(p - moonPos);
-    float moonDisk = 1.0 - smoothstep(0.085, 0.092, mDist);
+    float moonDisk = 1.0 - smoothstep(0.084, 0.092, mDist);
     float moonGlow = exp(-mDist * 4.5);
     scene += float3(0.58, 0.28, 0.85) * moonGlow * 0.48;
     scene = lerp(scene, float3(0.95, 0.86, 1.00), moonDisk * 0.85);
 
-    // 5 layered animated ocean water waves (back to front)
-    for (int i = 0; i < 5; i++) {
+    // 5 silky anti-aliased animated ocean waves (back to front)
+    [unroll]
+    for (uint i = 0u; i < 5u; i++) {
         float fi = (float)i;
-        float depth = fi / 4.0; // 0 = horizon, 1 = foreground
+        float depth = fi / 4.0;
         float baseY = 0.52 + depth * 0.34;
-        float speed = (0.45 + depth * 0.75) * ((i % 2 == 0) ? 1.0 : -0.85);
+        float dirSign = ((i & 1u) == 0u) ? 1.0 : -0.85;
+        float speed = (0.42 + depth * 0.68) * dirSign;
         float freq  = 5.5 + fi * 2.4;
-        float amp   = 0.018 + depth * 0.022;
+        float amp   = 0.017 + depth * 0.020;
 
         float waveY = baseY
-            + sin(uv.x * freq + Time * speed + fi * 1.9) * amp
-            + cos(uv.x * (freq * 1.75) - Time * speed * 1.3 + fi) * (amp * 0.42);
+            + sin(uv.x * freq + t * speed + fi * 1.9) * amp
+            + cos(uv.x * (freq * 1.75) - t * speed * 1.3 + fi) * (amp * 0.42);
 
-        if (uv.y >= waveY) {
+        float edgeAA = smoothstep(waveY - 0.003, waveY + 0.003, uv.y);
+        if (edgeAA > 0.001) {
             float below = saturate((uv.y - waveY) / 0.16);
-            // Rich layered violet / indigo / electric plum ocean water
             float3 crestCol = lerp(float3(0.54, 0.24, 0.82), float3(0.76, 0.42, 0.98), depth);
             float3 bodyCol  = lerp(float3(0.11, 0.03, 0.24), float3(0.06, 0.015, 0.16), depth);
             float3 waterCol = lerp(crestCol * 0.55, bodyCol, smoothstep(0.0, 0.65, below));
 
-            // Shimmering seafoam highlight along the top crest of each wave
-            float foam = 1.0 - smoothstep(0.0, 0.011 + depth * 0.005, uv.y - waveY);
-            waterCol += float3(0.90, 0.74, 1.00) * foam * (0.42 + 0.35 * depth);
+            float foam = 1.0 - smoothstep(0.0, 0.012 + depth * 0.005, max(uv.y - waveY, 0.0));
+            waterCol += float3(0.90, 0.74, 1.00) * foam * (0.40 + 0.34 * depth);
 
-            // Moonlight shimmer path dancing across the water surface
             float moonPath = exp(-abs(p.x) * (4.2 - depth * 1.4));
-            float rippleGlint = pow(max(0.5 + 0.5 * sin(uv.x * 38.0 + Time * 2.6 + fi * 3.1 + uv.y * 22.0), 0.0001), 5.0);
-            waterCol += float3(0.94, 0.78, 1.00) * moonPath * rippleGlint * 0.52;
+            float rippleGlint = pow(max(0.5 + 0.5 * sin(uv.x * 36.0 + t * 2.2 + fi * 3.1 + uv.y * 22.0), 0.0001), 5.0);
+            waterCol += float3(0.94, 0.78, 1.00) * moonPath * rippleGlint * 0.48;
 
-            scene = waterCol;
+            scene = lerp(scene, waterCol, edgeAA);
         }
     }
 
-    float3 boxRim = lerp(float3(0.68, 0.34, 1.0), float3(0.92, 0.72, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 - Time * 1.1));
+    float3 boxRim = lerp(float3(0.68, 0.34, 1.0), float3(0.92, 0.72, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 - t * 1.1));
     float _boxIn = 0.0;
     color = applyTextBox(color, scene * 0.90, bgMask, uv, boxRim, _boxIn);
 

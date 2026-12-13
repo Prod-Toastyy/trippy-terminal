@@ -3,8 +3,9 @@
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
-// Liquid Gold: 24k molten metallic gold ripples & caustics over obsidian velvet,
-// drifting gold-dust sparkles, and warm luxury specular sheen.
+#define TRIPPY_ANIM_SPEED 1.00
+// Liquid Gold (Revamped): 24k molten metallic gold ripples & caustics over obsidian velvet,
+// smooth circular gold-dust glints, and warm luxury specular sheen.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -43,23 +44,24 @@ float fbm(float2 p) {
     return v;
 }
 
+// Smooth circular 24k gold-dust bokeh glints (margin-safe, zero clipping)
 float goldDust(float2 uvAspect, float scale, float speed, float t) {
     float2 st = uvAspect * scale;
     st.y += t * speed;
-    st.x += sin(st.y * 0.6 + t * 0.7) * 0.35;
+    st.x += sin(st.y * 0.55 + t * 0.65) * 0.30;
     float2 id = floor(st);
     float2 gv = frac(st) - 0.5;
     float r = hash21(id + 9.2);
-    if (r < 0.68) return 0.0;
-    float2 off = (float2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5) * 0.6;
+    if (r < 0.70) return 0.0;
+    float2 off = (float2(hash21(id + 3.1), hash21(id + 7.7)) - 0.5) * 0.48;
     float d = length(gv - off);
-    float glint = pow(max(0.5 + 0.5 * sin(t * 5.5 + r * 40.0), 0.0001), 4.0);
-    return (1.0 - smoothstep(0.02, 0.11, d)) * (0.35 + 0.65 * glint);
+    float glint = pow(max(0.5 + 0.5 * sin(t * 4.5 + r * 40.0), 0.0001), 3.2);
+    return (exp(-d * d * 260.0) + exp(-d * 18.0) * 0.25) * (0.35 + 0.65 * glint);
 }
 
 float2 applyWavyUv(float2 uv) {
 #if TRIPPY_WAVY_TEXT
-    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+    uv.x += sin(uv.y * 18.0 + Time * TRIPPY_ANIM_SPEED * 1.6) * 0.00075;
 #endif
     return uv;
 }
@@ -67,7 +69,7 @@ float2 applyWavyUv(float2 uv) {
 float4 sampleTerminalCrt(float2 uv) {
     float4 base = shaderTexture.Sample(samplerState, uv);
     if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
-    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float shift = (1.5 + 0.5 * sin(Time * TRIPPY_ANIM_SPEED * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     return float4(r, base.g, b, base.a);
@@ -86,7 +88,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
     float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
@@ -106,11 +107,8 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
             float2 p1 = uv + d * dists[i] * px;
             float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
             float sl = dot(s, float3(0.299, 0.587, 0.114));
-            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
             float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
             if (ink > 0.01) {
-                // Reject solid filled blocks / pixel-art / banners / big emojis:
-                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
                 float2 dn = normalize(d);
                 float2 perp = float2(-dn.y, dn.x);
                 float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
@@ -127,7 +125,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         }
 
         if (shadow > 0.01) {
-            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
             float hRule = 0.0;
             float rOffs[2] = { -1.25, 1.25 };
             [unroll]
@@ -148,7 +145,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
                 hRule = max(hRule, max(both, oneSide));
             }
 
-            // Reject continuous vertical CLI box borders
             float vRule = 0.0;
             [unroll]
             for (int c = 0; c < 2; c++) {
@@ -176,6 +172,7 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
+    float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
     float2 uvAspect = float2(uv.x * aspect, uv.y);
@@ -187,37 +184,37 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
 
     // Domain-warped molten liquid gold ripples
     float2 q = float2(
-        fbm(uvAspect * 2.2 + float2(Time * 0.16, -Time * 0.11)),
-        fbm(uvAspect * 2.2 + float2(-Time * 0.13, Time * 0.18) + float2(5.2, 1.3))
+        fbm(uvAspect * 2.2 + float2(t * 0.14, -t * 0.10)),
+        fbm(uvAspect * 2.2 + float2(-t * 0.11, t * 0.16) + float2(5.2, 1.3))
     );
-    float f = fbm(uvAspect * 2.6 + q * 2.2 + float2(Time * 0.08, Time * 0.05));
+    float f = fbm(uvAspect * 2.6 + q * 2.2 + float2(t * 0.07, t * 0.04));
 
     // Metallic specular ridge & caustic veins
     float ridge = 1.0 - abs(f * 2.0 - 1.0);
     float spec = pow(max(ridge, 0.0001), 5.0);
-    float sheen = pow(max(0.5 + 0.5 * sin((uv.x * 2.5 + uv.y * 1.8 + q.x * 3.0) * 3.14 - Time * 0.9), 0.0001), 6.0);
+    float sheen = pow(max(0.5 + 0.5 * sin((uv.x * 2.5 + uv.y * 1.8 + q.x * 3.0) * 3.14 - t * 0.8), 0.0001), 6.0);
 
-    float3 obsidian = float3(0.035, 0.028, 0.018);
-    float3 bronze   = float3(0.32, 0.20, 0.04);
-    float3 gold24k  = float3(0.95, 0.72, 0.18);
-    float3 whiteGld = float3(1.00, 0.95, 0.72);
+    float3 obsidian = float3(0.030, 0.024, 0.015);
+    float3 bronze   = float3(0.28, 0.18, 0.036);
+    float3 gold24k  = float3(0.92, 0.68, 0.16);
+    float3 whiteGld = float3(1.00, 0.94, 0.70);
 
     float3 scene = lerp(obsidian, bronze, smoothstep(0.25, 0.75, f));
-    scene = lerp(scene, gold24k, spec * 0.65);
-    scene += whiteGld * spec * sheen * 0.42;
+    scene = lerp(scene, gold24k, spec * 0.60);
+    scene += whiteGld * spec * sheen * 0.36;
 
     // Floating 24k gold dust glints
-    float dust = goldDust(uvAspect, 14.0, 0.07, Time) + goldDust(uvAspect + 2.3, 24.0, 0.04, Time + 5.0) * 0.65;
-    scene += float3(1.0, 0.86, 0.42) * saturate(dust) * 0.78;
+    float dust = goldDust(uvAspect, 14.0, 0.06, t) + goldDust(uvAspect + 2.3, 24.0, 0.035, t + 5.0) * 0.62;
+    scene += float3(1.0, 0.86, 0.42) * saturate(dust) * 0.72;
 
     // Subtle luxury gold trim along edges
     float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
     float border = 1.0 - smoothstep(0.0, 0.009, edgeDist);
-    scene += lerp(gold24k, whiteGld, 0.5 + 0.5 * sin(uv.x * 8.0 + Time * 2.0)) * border * 0.42;
+    scene += lerp(gold24k, whiteGld, 0.5 + 0.5 * sin(uv.x * 8.0 + t * 1.8)) * border * 0.38;
 
-    float3 boxRim = lerp(gold24k, whiteGld, 0.5 + 0.5 * sin(uv.x * 6.0 - Time * 1.4));
+    float3 boxRim = lerp(gold24k, whiteGld, 0.5 + 0.5 * sin(uv.x * 6.0 - t * 1.4));
     float _boxIn = 0.0;
-    color = applyTextBox(color, scene * 0.86, bgMask, uv, boxRim, _boxIn);
+    color = applyTextBox(color, scene * 0.84, bgMask, uv, boxRim, _boxIn);
 
     // Warm golden bloom
     float2 px = 1.5 / max(Resolution, float2(1.0, 1.0));

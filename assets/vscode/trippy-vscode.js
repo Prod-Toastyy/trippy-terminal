@@ -18,6 +18,7 @@
       intensity: typeof c.intensity === 'number' ? c.intensity : 0.85,
       crt: typeof c.crt === 'number' ? c.crt : 0.45,
       bloom: typeof c.bloom === 'number' ? c.bloom : 0.70,
+      speed: typeof c.speed === 'number' ? c.speed : 1.0,
       wavy: !!c.wavy,
       shadow: !!c.shadow,
       bg: c.bg || '#0A101D',
@@ -412,13 +413,16 @@
   setInterval(pollConfig, 1800);
 
   let lastFrame = 0;
+  let animTime = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     if (document.hidden) return;
     if (now - lastFrame < 33) return; // smooth ~30fps cap for ultra-low CPU
+    const dt = lastFrame > 0 ? Math.min(0.1, (now - lastFrame) * 0.001) : 0.033;
     lastFrame = now;
-    const t = now * 0.001;
     const cfg = getCfg();
+    animTime += dt * Math.max(0.1, Math.min(2.0, cfg.speed));
+    const t = animTime;
     canvases.forEach((cv) => {
       if (!cv.isConnected) { canvases.delete(cv); return; }
       const rect = cv.getBoundingClientRect();

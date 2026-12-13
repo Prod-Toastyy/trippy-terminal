@@ -3,8 +3,9 @@
 #define TRIPPY_BLOOM_STRENGTH 0.70
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 0
-// Pixel Snow v2: Detailed 8-bit pixel crystal snowflake sprites (5x5 ornate crystals,
-// 3x3 crosses/diamonds, and twinkling ice dust) over a starry night sky with CRT bloom.
+#define TRIPPY_ANIM_SPEED 1.00
+// Pixel Snow (Revamped): Detailed 8-bit pixel crystal snowflake sprites over a deep starry
+// winter night sky with smooth pinpoint circular stars (zero square stars!) and soft snowy hills.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -21,14 +22,30 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
-// Detailed pixel-art snowflake sprite evaluator on integer grid (-half..+half)
+// Smooth pinpoint circular starfield (never draws square blocks!)
+float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t, float seed) {
+    float2 st = uvAspect * gridScale;
+    float2 id = floor(st);
+    float2 gv = frac(st) - 0.5;
+    float rnd = hash21(id + seed);
+    if (rnd < density) return float3(0.0, 0.0, 0.0);
+
+    float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.62;
+    float d = length(gv - off);
+    float size = lerp(0.025, 0.052, frac(rnd * 29.3));
+    float core = exp(-d * d / (size * size * 0.25));
+    float halo = exp(-d / (size * 1.45)) * 0.26;
+    float tw = 0.55 + 0.45 * sin(t * (1.8 + frac(rnd * 7.1) * 2.1) + rnd * 62.8);
+    return float3(0.72, 0.86, 1.0) * (core + halo) * tw;
+}
+
+// Detailed pixel-art snowflake crystal sprites
 float pixelFlakeMask(float2 relPx, float pxSize, float style) {
     float2 g = floor(relPx / pxSize);
     float ax = abs(g.x);
     float ay = abs(g.y);
 
     if (style < 0.33) {
-        // 5x5 ornate 8-bit crystal (* + inner ring)
         if (ax > 2.0 || ay > 2.0) return 0.0;
         if (ax == 0.0 && ay == 0.0) return 1.0;
         if ((ax == 0.0 || ay == 0.0) && (ax + ay <= 2.0)) return 0.92;
@@ -36,25 +53,23 @@ float pixelFlakeMask(float2 relPx, float pxSize, float style) {
         if (ax == 2.0 && ay == 2.0) return 0.72;
         return 0.0;
     } else if (style < 0.66) {
-        // 5x5 hollow pixel diamond crystal
         if (ax > 2.0 || ay > 2.0) return 0.0;
         float manh = ax + ay;
         if (manh == 2.0 || manh == 0.0) return 1.0;
         if (ax == 2.0 && ay == 2.0) return 0.55;
         return 0.0;
     } else {
-        // 3x3 crisp pixel plus / star
         if (ax > 1.0 || ay > 1.0) return 0.0;
         if (ax == 0.0 || ay == 0.0) return 1.0;
         return 0.0;
     }
 }
 
-float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float density, float seed, float bigFlake) {
+float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float density, float t, float seed, float bigFlake) {
     float2 q = p;
-    q.y -= Time * speed;
+    q.y -= t * speed;
     float row = floor(q.y / cell);
-    q.x += sin(Time * 0.75 + row * 1.37 + seed) * cell * 0.35 + seed * 97.0;
+    q.x += sin(t * 0.65 + row * 1.37 + seed) * cell * 0.32 + seed * 97.0;
 
     float2 id = floor(q / cell);
     float2 f = q - id * cell;
@@ -62,7 +77,7 @@ float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float den
     float rnd = hash21(id);
     if (rnd > density) return 0.0;
 
-    float margin = pxSize * 3.0;
+    float margin = pxSize * 3.2;
     float2 center = margin + float2(hash21(id + 1.7), hash21(id + 8.3)) * max(cell - margin * 2.0, 1.0);
     float2 rel = f - center;
 
@@ -70,18 +85,18 @@ float snowSpriteLayer(float2 p, float cell, float pxSize, float speed, float den
     if (bigFlake > 0.5) {
         mask = pixelFlakeMask(rel, pxSize, frac(rnd * 17.3));
     } else {
-        // Crisp 1-2px twinkling crystal dot
-        float2 g = floor(rel / pxSize);
-        if (abs(g.x) <= 0.0 && abs(g.y) <= 0.0) mask = 1.0;
+        // Soft tiny circular ice dust glint (no harsh boxy single squares)
+        float d = length(rel) / max(pxSize, 1.0);
+        mask = exp(-d * d * 1.4);
     }
 
-    float twinkle = 0.62 + 0.38 * sin(Time * 2.6 + hash21(id + 3.1) * 6.283);
+    float twinkle = 0.65 + 0.35 * sin(t * 2.2 + hash21(id + 3.1) * 6.283);
     return mask * twinkle;
 }
 
 float2 applyWavyUv(float2 uv) {
 #if TRIPPY_WAVY_TEXT
-    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+    uv.x += sin(uv.y * 18.0 + Time * TRIPPY_ANIM_SPEED * 1.6) * 0.00075;
 #endif
     return uv;
 }
@@ -89,7 +104,7 @@ float2 applyWavyUv(float2 uv) {
 float4 sampleTerminalCrt(float2 uv) {
     float4 base = shaderTexture.Sample(samplerState, uv);
     if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
-    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float shift = (1.5 + 0.5 * sin(Time * TRIPPY_ANIM_SPEED * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
     float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
     float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
     return float4(r, base.g, b, base.a);
@@ -108,7 +123,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
 #if TRIPPY_TEXT_MODE == 1
-    // Only cast shadow onto actual empty terminal background (never inside TUI panels, banners, or highlights)
     float3 cRaw = shaderTexture.SampleLevel(samplerState, uv, 0).rgb;
     float isOwnBg = 1.0 - smoothstep(0.03, 0.09, length(cRaw - Background.rgb));
     float shadow = 0.0;
@@ -128,11 +142,8 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
             float2 p1 = uv + d * dists[i] * px;
             float3 s = shaderTexture.SampleLevel(samplerState, p1, 0).rgb;
             float sl = dot(s, float3(0.299, 0.587, 0.114));
-            // Only brighter foreground strokes cast shadow (ignores dark TUI card backgrounds)
             float ink = smoothstep(bgL + 0.12, bgL + 0.28, sl);
             if (ink > 0.01) {
-                // Reject solid filled blocks / pixel-art / banners / big emojis:
-                // Thin text strokes return to background within 3-6px; solid blocks stay filled in 2D
                 float2 dn = normalize(d);
                 float2 perp = float2(-dn.y, dn.x);
                 float3 bA = shaderTexture.SampleLevel(samplerState, p1 + dn * 3.2 * px, 0).rgb;
@@ -149,7 +160,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         }
 
         if (shadow > 0.01) {
-            // Reject continuous horizontal CLI divider bars (e.g. input box borders)
             float hRule = 0.0;
             float rOffs[2] = { -1.25, 1.25 };
             [unroll]
@@ -170,7 +180,6 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
                 hRule = max(hRule, max(both, oneSide));
             }
 
-            // Reject continuous vertical CLI box borders
             float vRule = 0.0;
             [unroll]
             for (int c = 0; c < 2; c++) {
@@ -198,7 +207,10 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
+    float t = Time * TRIPPY_ANIM_SPEED;
     float2 uv = applyWavyUv(tex);
+    float aspect = Resolution.x / max(Resolution.y, 1.0);
+    float2 uvAspect = float2(uv.x * aspect, uv.y);
 
     float4 src = sampleTerminalCrt(uv);
     float3 color = src.rgb;
@@ -208,45 +220,38 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float bgMask = saturate(1.0 - luma * 3.5);
 
     // Deep starry winter night gradient
-    float3 skyTop = float3(0.005, 0.010, 0.045);
-    float3 skyBot = float3(0.025, 0.055, 0.180);
+    float3 skyTop = float3(0.005, 0.010, 0.044);
+    float3 skyBot = float3(0.022, 0.048, 0.160);
     float3 scene  = lerp(skyTop, skyBot, uv.y);
 
-    // Snap to 2px retro blocks
+    // Smooth pinpoint twinkling stars in upper sky (zero boxy squares!)
+    float starFade = 1.0 - smoothstep(0.42, 0.68, uv.y);
+    if (starFade > 0.001) {
+        scene += (smoothStarLayer(uvAspect, 20.0, 0.84, t, 55.2) * 0.50
+                + smoothStarLayer(uvAspect + 2.1, 34.0, 0.89, t * 0.85, 19.8) * 0.32) * starFade;
+    }
+
+    // Smooth rolling snowy hills at bottom
+    float hillH = 0.048 + 0.020 * sin(uv.x * 8.5) + 0.011 * cos(uv.x * 17.5);
+    float hillMask = smoothstep(1.0 - hillH - 0.006, 1.0 - hillH + 0.006, uv.y);
+    scene = lerp(scene, float3(0.12, 0.19, 0.34), hillMask * 0.72);
+
+    // 4-depth detailed pixel crystal snowflakes
     float px = max(1.0, Scale) * 2.0;
     float2 p = floor(pos.xy / px) * px;
 
-    // Distant twinkling pixel stars in upper sky
-    float2 starCell = floor(p / 32.0);
-    float starRnd = hash21(starCell + 55.2);
-    if (starRnd > 0.90 && uv.y < 0.62) {
-        float2 sp = p - starCell * 32.0 - float2(hash21(starCell + 1.1), hash21(starCell + 2.2)) * 28.0;
-        if (abs(sp.x) < px && abs(sp.y) < px) {
-            float tw = 0.4 + 0.6 * sin(Time * 3.0 + starRnd * 30.0);
-            scene += float3(0.65, 0.80, 1.0) * tw * 0.55;
-        }
-    }
+    float dust = snowSpriteLayer(pos.xy,  26.0, px,       14.0, 0.30, t,  5.0, 0.0);
+    float far  = snowSpriteLayer(p,       46.0, px,       24.0, 0.28, t, 11.0, 1.0);
+    float mid  = snowSpriteLayer(p,       76.0, px * 1.5, 40.0, 0.24, t, 37.0, 1.0);
+    float near = snowSpriteLayer(p,      124.0, px * 2.0, 62.0, 0.20, t, 73.0, 1.0);
 
-    // Subtle pixel-art snowy hills at bottom
-    float hillX = floor(uv.x * 80.0) / 80.0;
-    float hillH = 0.05 + 0.022 * sin(hillX * 9.0) + 0.012 * cos(hillX * 19.0);
-    if (uv.y > 1.0 - hillH) {
-        scene = lerp(scene, float3(0.14, 0.22, 0.38), 0.70);
-    }
-
-    // 4-depth detailed pixel snowflakes
-    float dust = snowSpriteLayer(p,  24.0, px,       16.0, 0.34,  5.0, 0.0);
-    float far  = snowSpriteLayer(p,  44.0, px,       28.0, 0.30, 11.0, 1.0);
-    float mid  = snowSpriteLayer(p,  72.0, px * 1.5, 46.0, 0.26, 37.0, 1.0);
-    float near = snowSpriteLayer(p, 118.0, px * 2.0, 74.0, 0.22, 73.0, 1.0);
-
-    float3 snow = dust * float3(0.45, 0.58, 0.90) * 0.55
-                + far  * float3(0.62, 0.74, 1.00) * 0.70
-                + mid  * float3(0.84, 0.92, 1.00) * 0.88
-                + near * float3(1.00, 1.00, 1.00) * 0.98;
+    float3 snow = dust * float3(0.48, 0.62, 0.92) * 0.52
+                + far  * float3(0.62, 0.74, 1.00) * 0.66
+                + mid  * float3(0.84, 0.92, 1.00) * 0.82
+                + near * float3(1.00, 1.00, 1.00) * 0.92;
 
     float3 combined = scene + snow;
-    float3 boxRim = lerp(float3(0.45, 0.72, 1.0), float3(0.82, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + Time * 1.1));
+    float3 boxRim = lerp(float3(0.45, 0.72, 1.0), float3(0.82, 0.92, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 + t * 1.1));
     float _boxIn = 0.0;
     color = applyTextBox(color, combined, bgMask, uv, boxRim, _boxIn);
 
