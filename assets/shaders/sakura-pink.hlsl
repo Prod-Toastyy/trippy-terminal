@@ -4,8 +4,8 @@
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 0
 #define TRIPPY_ANIM_SPEED 1.00
-// Sakura Pink Neon (Revamped): Dreamy hot-pink/magenta vapor glow, smooth tumbling cherry
-// blossom petals, soft pastel bokeh orbs (zero clipping!), and rose-quartz bloom.
+// Sakura Twilight: Moonlit Japanese cherry-blossom night — velvety dusk-indigo & rose sky,
+// glowing ivory-rose moon, drifting twilight clouds, swaying sakura tree bough, and delicate fluttering petals.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -22,53 +22,92 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
+float noise2D(float2 p) {
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+
+float fbm(float2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * noise2D(p);
+        p = p * 2.03 + float2(2.4, 5.7);
+        a *= 0.5;
+    }
+    return v;
+}
+
 float2 rot2D(float2 pt, float ang) {
     float c = cos(ang);
     float s = sin(ang);
     return float2(pt.x * c - pt.y * s, pt.x * s + pt.y * c);
 }
 
-// Drifting, tumbling cherry blossom petal shape (margin-safe)
-float petalLayer(float2 uvAspect, float scale, float speedY, float windX, float t, float seed) {
+float sdSegment(float2 p, float2 a, float2 b) {
+    float2 pa = p - a;
+    float2 ba = b - a;
+    float h = saturate(dot(pa, ba) / max(dot(ba, ba), 0.00001));
+    return length(pa - ba * h);
+}
+
+// Smooth pinpoint circular starfield (zero squares!)
+float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t, float seed) {
+    float2 st = uvAspect * gridScale;
+    float2 id = floor(st);
+    float2 gv = frac(st) - 0.5;
+    float rnd = hash21(id + seed);
+    if (rnd < density) return float3(0.0, 0.0, 0.0);
+
+    float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.60;
+    float d = length(gv - off);
+    float size = lerp(0.024, 0.050, frac(rnd * 29.3));
+    float core = exp(-d * d / (size * size * 0.25));
+    float halo = exp(-d / (size * 1.45)) * 0.25;
+    float tw = 0.55 + 0.45 * sin(t * (1.6 + frac(rnd * 7.1) * 2.0) + rnd * 62.8);
+    float3 starCol = lerp(float3(0.95, 0.84, 1.0), float3(1.0, 0.92, 0.96), frac(rnd * 17.3));
+    return starCol * (core + halo) * tw;
+}
+
+// Delicate shaded fluttering sakura petal (returns float2(alpha, sheen))
+float2 petalLayer(float2 uvAspect, float scale, float speedY, float windX, float t, float seed) {
+    // Organic swirling wind field
     float2 st = uvAspect * scale;
     st.y -= t * speedY;
-    st.x -= t * windX + sin(st.y * 0.7 + t * 1.1 + seed) * 0.40;
+    st.x -= t * windX + sin(uvAspect.y * 2.8 + t * 0.7 + seed) * 0.55 + cos(st.y * 0.55 + t * 0.9) * 0.28;
 
     float2 id = floor(st);
     float2 gv = frac(st) - 0.5;
     float rnd = hash21(id + seed);
-    if (rnd < 0.58) return 0.0;
+    if (rnd < 0.70) return float2(0.0, 0.0);
 
-    float2 off = (float2(hash21(id + 13.7), hash21(id + 47.2)) - 0.5) * 0.42;
-    float spin = t * (1.1 + rnd * 1.8) + rnd * 6.283;
+    float2 off = (float2(hash21(id + 13.7), hash21(id + 47.2)) - 0.5) * 0.46;
+    float spin = t * (0.9 + rnd * 1.4) + rnd * 6.283 + sin(t * 1.5 + rnd * 10.0) * 0.6;
     float2 q = rot2D(gv - off, spin);
 
-    float tumble = 0.48 + 0.52 * abs(cos(t * 2.0 + rnd * 15.0));
-    q.y /= max(tumble, 0.28);
+    // Gentle 3D flutter foreshortening
+    float flutter = cos(t * (1.6 + frac(rnd * 5.3) * 1.2) + rnd * 19.0);
+    float squash = 0.38 + 0.62 * abs(flutter);
+    q.y /= max(squash, 0.28);
 
-    float sz = lerp(0.10, 0.17, frac(rnd * 11.3));
-    float2 pe = float2(q.x / (sz * 1.15), q.y / (sz * 0.68));
-    float d = length(pe);
-    float notch = length(pe - float2(0.95, 0.0));
-    float mask = (1.0 - smoothstep(0.72, 1.0, d)) * smoothstep(0.22, 0.38, notch);
-    return mask * lerp(0.6, 1.0, frac(rnd * 23.1));
-}
+    // Graceful tapered sakura petal silhouette (pointed base, soft bilobed tip)
+    float sz = lerp(0.085, 0.145, frac(rnd * 11.3));
+    float2 p = q / sz;
+    // Slight inward taper toward base (p.x < 0) and gentle notch at tip (p.x > 0)
+    float width = 0.56 * smoothstep(-1.05, 0.15, p.x) * (1.0 - 0.22 * smoothstep(0.3, 1.0, p.x));
+    float dBody = length(float2(p.x * 0.85, p.y / max(width, 0.08))) - 0.82;
+    float dNotch = 0.26 - length(p - float2(0.95, 0.0));
+    float sdf = max(dBody, dNotch);
 
-// Smooth circular bokeh orbs (margin-safe so orbs never touch cell edges)
-float bokehLayer(float2 uvAspect, float scale, float t, float seed) {
-    float2 st = uvAspect * scale;
-    st.y += t * 0.035;
-    float2 id = floor(st);
-    float2 gv = frac(st) - 0.5;
-    float rnd = hash21(id + seed * 19.0);
-    if (rnd < 0.80) return 0.0;
-
-    float r = lerp(0.14, 0.26, frac(rnd * 9.7));
-    float maxOff = max(0.05, 0.46 - r);
-    float2 off = (float2(hash21(id + 2.3), hash21(id + 8.9)) - 0.5) * 2.0 * maxOff;
-    float d = length(gv - off);
-    float orb = (1.0 - smoothstep(r * 0.25, r, d)) * (0.55 + 0.45 * sin(t * 1.6 + rnd * 20.0));
-    return orb;
+    float alpha = 1.0 - smoothstep(-0.10, 0.12, sdf);
+    float sheen = saturate(0.45 + 0.55 * (p.x * 0.5 + 0.5) * (0.5 + 0.5 * flutter));
+    return float2(alpha * lerp(0.65, 1.0, frac(rnd * 23.1)), sheen);
 }
 
 float2 applyWavyUv(float2 uv) {
@@ -188,44 +227,102 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float2 uv = applyWavyUv(tex);
     float aspect = Resolution.x / max(Resolution.y, 1.0);
     float2 uvAspect = float2(uv.x * aspect, uv.y);
+    float2 p = float2((uv.x - 0.5) * aspect, 0.5 - uv.y);
 
     float4 src = sampleTerminalCrt(uv);
     float3 color = src.rgb;
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.3);
 
-    // Dreamy velvet magenta -> hot rose -> dusk plum sky
-    float wave = 0.5 + 0.5 * sin(uv.x * 3.2 + t * 0.36 + sin(uv.y * 2.5 - t * 0.26));
-    float3 plum    = float3(0.10, 0.018, 0.085);
-    float3 hotPink = float3(0.28, 0.036, 0.20);
-    float3 rose    = float3(0.24, 0.052, 0.16);
-    float3 scene   = lerp(plum, lerp(hotPink, rose, wave), 0.45 + 0.55 * uv.y);
+    // 1. Atmospheric Japanese twilight sky: deep indigo -> dusky violet -> warm sakura-rose mist
+    float3 skyTop = float3(0.022, 0.018, 0.062);
+    float3 skyMid = float3(0.085, 0.028, 0.115);
+    float3 skyBot = float3(0.195, 0.052, 0.138);
+    float3 scene = lerp(skyTop, skyMid, smoothstep(0.0, 0.52, uv.y));
+    scene = lerp(scene, skyBot, smoothstep(0.45, 1.0, uv.y));
 
-    // Soft pastel pink bokeh orbs floating upward
-    float b1 = bokehLayer(uvAspect, 4.2, t, 1.0);
-    float b2 = bokehLayer(uvAspect + 1.5, 6.5, t * 1.25, 4.0);
-    scene += float3(1.00, 0.42, 0.78) * b1 * 0.22;
-    scene += float3(1.00, 0.68, 0.88) * b2 * 0.16;
+    // Pinpoint twinkling twilight stars in upper sky
+    float starFade = 1.0 - smoothstep(0.35, 0.68, uv.y);
+    if (starFade > 0.001) {
+        scene += (smoothStarLayer(uvAspect, 20.0, 0.85, t, 9.4) * 0.42
+                + smoothStarLayer(uvAspect + 3.1, 35.0, 0.89, t * 0.8, 41.2) * 0.28) * starFade;
+    }
 
-    // 3 layers of drifting cherry blossom petals
-    float pFar  = petalLayer(uvAspect, 14.0, 0.06, 0.09, t, 3.1);
-    float pMid  = petalLayer(uvAspect + 2.4, 9.0, 0.10, 0.14, t, 8.7);
-    float pNear = petalLayer(uvAspect + 5.1, 5.5, 0.13, 0.19, t, 15.3);
+    // 2. Soft drifting moonlit twilight clouds
+    float c1 = fbm(float2(uvAspect.x * 1.4 - t * 0.028, uvAspect.y * 2.2 + 0.5));
+    float c2 = fbm(float2(uvAspect.x * 2.4 - t * 0.045 + 3.2, uvAspect.y * 3.1));
+    float cloud = smoothstep(0.46, 0.78, c1 * 0.65 + c2 * 0.35);
 
-    scene += float3(1.00, 0.52, 0.76) * pFar  * 0.46;
-    scene += float3(1.00, 0.72, 0.86) * pMid  * 0.66;
-    scene += float3(1.00, 0.88, 0.94) * pNear * 0.82;
+    // 3. Luminous pale rose-ivory full moon tucked softly in upper-right sky
+    float2 moonPos = float2(0.38 * aspect, 0.23);
+    float dMoon = length(p - moonPos);
+    float moonHalo = exp(-dMoon * 3.4);
+    float moonSoft = exp(-dMoon * 1.4) * 0.25;
+    float moonDisk = 1.0 - smoothstep(0.072, 0.080, dMoon);
+    float moonDetail = fbm((p - moonPos) * 26.0 + 4.1);
+    float3 moonCol = lerp(float3(0.96, 0.84, 0.90), float3(1.00, 0.94, 0.96), 0.55 + 0.45 * moonDetail);
 
-    // Neon pink rim glow
-    float edgeDist = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-    float border = 1.0 - smoothstep(0.0, 0.011, edgeDist);
-    scene += float3(1.0, 0.22, 0.68) * border * 0.36;
+    // Moonlit clouds catch warm rose-silver light near the moon
+    float3 cloudCol = lerp(float3(0.14, 0.045, 0.14), float3(0.55, 0.24, 0.38), exp(-dMoon * 1.8));
+    scene += cloudCol * cloud * 0.30 * (1.0 - smoothstep(0.65, 1.0, uv.y));
+    scene += float3(0.68, 0.26, 0.46) * moonHalo * 0.42 + float3(0.36, 0.12, 0.26) * moonSoft;
+    scene = lerp(scene, moonCol, moonDisk * 0.88);
 
-    float3 boxRim = lerp(float3(1.0, 0.34, 0.74), float3(1.0, 0.76, 0.90), 0.5 + 0.5 * sin(uv.x * 5.5 + t * 1.2));
+    // 4. Graceful swaying sakura tree bough sweeping in from upper-left with moonlit blossom clusters
+    float breeze = sin(t * 0.85) * 0.012;
+    float2 b0 = float2(-0.52 * aspect, 0.48);
+    float2 b1 = float2(-0.34 * aspect, 0.35 + breeze * 0.4);
+    float2 b2 = float2(-0.18 * aspect, 0.28 + breeze * 0.8);
+    float2 b3 = float2(-0.04 * aspect, 0.26 + breeze * 1.2);
+    float2 b4 = float2(-0.24 * aspect, 0.41 + breeze * 0.6);
+
+    float dBr = min(
+        min(sdSegment(p, b0, b1) - 0.014, sdSegment(p, b1, b2) - 0.009),
+        min(sdSegment(p, b2, b3) - 0.005, sdSegment(p, b1, b4) - 0.006)
+    );
+    float branchMask = 1.0 - smoothstep(-0.002, 0.005, dBr);
+
+    // Soft glowing blossom clusters tucked along the bough tips
+    float bl = 0.0;
+    float2 cPts[5] = {
+        b1 + float2(0.02, -0.02),
+        b2 + float2(0.01, -0.03),
+        b3 + float2(0.02, -0.01),
+        b4 + float2(0.03, 0.01),
+        lerp(b2, b3, 0.5) + float2(-0.01, 0.035)
+    };
+    float cRad[5] = { 0.072, 0.068, 0.056, 0.062, 0.052 };
+    [unroll]
+    for (int i = 0; i < 5; i++) {
+        float n = fbm((p - cPts[i]) * 24.0 + float((float)i * 3.1));
+        float d = length(p - cPts[i]) - cRad[i] * (0.72 + 0.50 * n);
+        bl = max(bl, (1.0 - smoothstep(-0.012, 0.022, d)) * (0.65 + 0.35 * n));
+    }
+    scene = lerp(scene, float3(0.045, 0.020, 0.050), branchMask * 0.90);
+    float3 blossomCol = lerp(float3(0.55, 0.16, 0.36), float3(1.00, 0.72, 0.86), saturate(bl * 1.25));
+    scene = lerp(scene, blossomCol, bl * 0.76);
+
+    // 5. Delicate fluttering sakura petals drifting diagonally in the moonlit breeze (3 depth layers)
+    float2 pFar  = petalLayer(uvAspect,       15.0, 0.055, 0.085, t,  3.1);
+    float2 pMid  = petalLayer(uvAspect + 2.4,  9.5, 0.085, 0.130, t,  8.7);
+    float2 pNear = petalLayer(uvAspect + 5.1,  6.2, 0.115, 0.175, t, 15.3);
+
+    float3 colFar  = lerp(float3(0.75, 0.30, 0.55), float3(0.98, 0.68, 0.84), pFar.y);
+    float3 colMid  = lerp(float3(0.88, 0.42, 0.66), float3(1.00, 0.80, 0.91), pMid.y);
+    float3 colNear = lerp(float3(0.94, 0.54, 0.76), float3(1.00, 0.92, 0.96), pNear.y);
+
+    scene = lerp(scene, colFar,  pFar.x  * 0.50);
+    scene = lerp(scene, colMid,  pMid.x  * 0.72);
+    scene = lerp(scene, colNear, pNear.x * 0.88);
+
+    // Subtle soft rose mist along the very bottom horizon
+    scene += float3(0.28, 0.07, 0.18) * smoothstep(0.72, 1.0, uv.y) * 0.38;
+
+    float3 boxRim = lerp(float3(1.0, 0.46, 0.76), float3(1.0, 0.82, 0.92), 0.5 + 0.5 * sin(uv.x * 5.0 + t * 1.1));
     float _boxIn = 0.0;
     color = applyTextBox(color, scene, bgMask, uv, boxRim, _boxIn);
 
-    // Soft rose bloom
+    // Soft rose-silver bloom
     float2 px = 1.5 / max(Resolution, float2(1.0, 1.0));
     float3 blur = (
         shaderTexture.Sample(samplerState, uv + float2(px.x, 0.0)).rgb +
@@ -233,7 +330,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
         shaderTexture.Sample(samplerState, uv + float2(0.0, px.y)).rgb +
         shaderTexture.Sample(samplerState, uv - float2(0.0, px.y)).rgb
     ) * 0.25;
-    color += blur * float3(1.0, 0.84, 0.94) * 0.22 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
+    color += blur * float3(1.0, 0.86, 0.94) * 0.20 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
 
     color = applyCrtScanlines(color, uv);
 

@@ -108,8 +108,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.14.0";
-        public const string AssetsVersion = "2.14.0";
+        public const string AppVersion = "2.15.0";
+        public const string AssetsVersion = "2.15.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -309,9 +309,9 @@ namespace TrippyTerminal
 
             list.Add(MakeTheme(
                 "winter-campfire",
-                new string[] { "campfire", "cozy", "fire", "winter", "winter-campfire" },
-                "Cozy Campfire", "toastyy",
-                "Starry forest clearing + stone campfire with dancing flames & rising embers",
+                new string[] { "campfire", "fireplace", "hearth", "cozy", "fire", "winter", "winter-campfire" },
+                "Cozy Fireplace", "toastyy",
+                "Terminal window into a brick hearth fireplace with glowing coals, logs & volumetric flames",
                 "winter-campfire.hlsl", "trippy-statusline.js", null,
                 "#0D0B12", "6", "winter",
                 Color.FromArgb(18, 18, 36), Color.FromArgb(228, 92, 24), Color.FromArgb(255, 198, 72),
@@ -370,8 +370,8 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "sakura-pink",
                 new string[] { "pink", "sakura", "rose", "blossom" },
-                "Sakura Pink Neon", "toastyy",
-                "Hot-pink & rose twilight glow + tumbling cherry blossom petals + bokeh",
+                "Sakura Twilight", "toastyy",
+                "Moonlit Japanese cherry-blossom twilight, swaying sakura bough & fluttering petals",
                 "sakura-pink.hlsl", "trippy-statusline.js", "sakura-pink",
                 "#180814", "5", "sakura-pink",
                 Color.FromArgb(48, 10, 38), Color.FromArgb(238, 64, 156), Color.FromArgb(255, 182, 218),
@@ -380,8 +380,8 @@ namespace TrippyTerminal
             list.Add(MakeTheme(
                 "purple-ocean",
                 new string[] { "purple", "ocean", "waves", "violet", "water" },
-                "Purple Ocean Waves", "toastyy",
-                "Royal violet sky & lavender moon over 5 animated rolling purple ocean waves",
+                "Purple Ocean", "toastyy",
+                "3D perspective moonlit violet ocean with undulating swells & silver-lavender shimmer",
                 "purple-ocean.hlsl", "trippy-statusline.js", "purple-ocean",
                 "#0D061A", "4", "purple-ocean",
                 Color.FromArgb(28, 10, 62), Color.FromArgb(128, 52, 218), Color.FromArgb(218, 155, 255),

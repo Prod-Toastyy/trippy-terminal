@@ -4,8 +4,9 @@
 #define TRIPPY_CRT_STRENGTH 0.45
 #define TRIPPY_WAVY_TEXT 1
 #define TRIPPY_ANIM_SPEED 1.00
-// Purple Ocean Waves (Revamped): Deep royal violet twilight sky, glowing lavender moon,
-// pinpoint circular stars (zero squares!), and 5 silky anti-aliased animated ocean waves.
+// Purple Ocean Waves (Rebuilt 3D): True 3D perspective moonlit violet ocean with undulating
+// directional swells, Fresnel twilight reflections, liquid silver-lavender moonlight shimmer,
+// drifting clouds, glowing lavender moon, and pinpoint circular stars.
 Texture2D shaderTexture;
 SamplerState samplerState;
 
@@ -22,7 +23,29 @@ float hash21(float2 p) {
     return frac(p.x * p.y);
 }
 
-// Smooth pinpoint circular starfield (never draws square cells!)
+float noise2D(float2 p) {
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+
+float fbm(float2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * noise2D(p);
+        p = p * 2.04 + float2(3.3, 6.1);
+        a *= 0.5;
+    }
+    return v;
+}
+
+// Smooth pinpoint circular starfield (zero squares!)
 float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t, float seed) {
     float2 st = uvAspect * gridScale;
     float2 id = floor(st);
@@ -32,12 +55,23 @@ float3 smoothStarLayer(float2 uvAspect, float gridScale, float density, float t,
 
     float2 off = (float2(hash21(id + seed + 13.1), hash21(id + seed + 47.7)) - 0.5) * 0.62;
     float d = length(gv - off);
-    float size = lerp(0.025, 0.056, frac(rnd * 29.3));
+    float size = lerp(0.024, 0.052, frac(rnd * 29.3));
     float core = exp(-d * d / (size * size * 0.25));
-    float halo = exp(-d / (size * 1.45)) * 0.28;
+    float halo = exp(-d / (size * 1.45)) * 0.26;
     float tw = 0.55 + 0.45 * sin(t * (1.7 + frac(rnd * 7.1) * 2.1) + rnd * 62.8);
-    float3 starCol = lerp(float3(0.84, 0.78, 1.0), float3(1.0, 0.88, 0.96), frac(rnd * 17.3));
+    float3 starCol = lerp(float3(0.84, 0.78, 1.0), float3(1.0, 0.90, 0.98), frac(rnd * 17.3));
     return starCol * (core + halo) * tw;
+}
+
+// 3D ocean surface heightfield (layered directional swells + fine organic ripples)
+float oceanHeight(float2 wp, float t) {
+    float h = 0.0;
+    h += sin(wp.x * 1.35 + wp.y * 0.95 + t * 1.10) * 0.34;
+    h += sin(wp.x * -1.85 + wp.y * 1.55 + t * 1.45) * 0.24;
+    h += sin(wp.x * 2.90 + wp.y * 2.40 - t * 1.85) * 0.15;
+    h += (noise2D(wp * 1.8 + float2(t * 0.45, -t * 0.65)) - 0.5) * 0.38;
+    h += (noise2D(wp * 4.2 + float2(-t * 0.70, t * 0.90)) - 0.5) * 0.18;
+    return h;
 }
 
 float2 applyWavyUv(float2 uv) {
@@ -164,60 +198,90 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     float luma = dot(color, float3(0.299, 0.587, 0.114));
     float bgMask = saturate(1.0 - luma * 3.3);
 
-    // Royal violet -> twilight amethyst -> ultraviolet horizon sky
-    float3 skyTop = float3(0.036, 0.014, 0.11);
-    float3 skyMid = float3(0.13, 0.038, 0.26);
-    float3 skyHor = float3(0.28, 0.085, 0.42);
-    float3 scene = lerp(skyTop, skyMid, smoothstep(0.0, 0.42, uv.y));
-    scene = lerp(scene, skyHor, smoothstep(0.32, 0.54, uv.y));
+    float horizonY = 0.50;
+    float3 skyTop = float3(0.024, 0.012, 0.088);
+    float3 skyMid = float3(0.095, 0.030, 0.215);
+    float3 skyHor = float3(0.265, 0.088, 0.390);
+    float3 scene = float3(0.0, 0.0, 0.0);
 
-    // Smooth pinpoint twinkling twilight stars (zero squares!)
-    float starFade = 1.0 - smoothstep(0.34, 0.54, uv.y);
-    if (starFade > 0.001) {
-        scene += (smoothStarLayer(uvAspect, 19.0, 0.84, t, 14.3) * 0.52
-                + smoothStarLayer(uvAspect + 2.3, 33.0, 0.88, t * 0.85, 51.9) * 0.34) * starFade;
-    }
+    float2 moonPos = float2(0.0, 0.17);
+    float3 moonLightDir = normalize(float3(0.0, 0.24, 1.0));
 
-    // Glowing lavender full moon reflected over the horizon
-    float2 moonPos = float2(0.0, 0.14);
-    float mDist = length(p - moonPos);
-    float moonDisk = 1.0 - smoothstep(0.084, 0.092, mDist);
-    float moonGlow = exp(-mDist * 4.5);
-    scene += float3(0.58, 0.28, 0.85) * moonGlow * 0.48;
-    scene = lerp(scene, float3(0.95, 0.86, 1.00), moonDisk * 0.85);
+    if (uv.y < horizonY) {
+        // 1. Deep velvet twilight sky
+        float ty = uv.y / horizonY;
+        scene = lerp(skyTop, skyMid, smoothstep(0.0, 0.68, ty));
+        scene = lerp(scene, skyHor, smoothstep(0.58, 1.0, ty));
 
-    // 5 silky anti-aliased animated ocean waves (back to front)
-    [unroll]
-    for (uint i = 0u; i < 5u; i++) {
-        float fi = (float)i;
-        float depth = fi / 4.0;
-        float baseY = 0.52 + depth * 0.34;
-        float dirSign = ((i & 1u) == 0u) ? 1.0 : -0.85;
-        float speed = (0.42 + depth * 0.68) * dirSign;
-        float freq  = 5.5 + fi * 2.4;
-        float amp   = 0.017 + depth * 0.020;
-
-        float waveY = baseY
-            + sin(uv.x * freq + t * speed + fi * 1.9) * amp
-            + cos(uv.x * (freq * 1.75) - t * speed * 1.3 + fi) * (amp * 0.42);
-
-        float edgeAA = smoothstep(waveY - 0.003, waveY + 0.003, uv.y);
-        if (edgeAA > 0.001) {
-            float below = saturate((uv.y - waveY) / 0.16);
-            float3 crestCol = lerp(float3(0.54, 0.24, 0.82), float3(0.76, 0.42, 0.98), depth);
-            float3 bodyCol  = lerp(float3(0.11, 0.03, 0.24), float3(0.06, 0.015, 0.16), depth);
-            float3 waterCol = lerp(crestCol * 0.55, bodyCol, smoothstep(0.0, 0.65, below));
-
-            float foam = 1.0 - smoothstep(0.0, 0.012 + depth * 0.005, max(uv.y - waveY, 0.0));
-            waterCol += float3(0.90, 0.74, 1.00) * foam * (0.40 + 0.34 * depth);
-
-            float moonPath = exp(-abs(p.x) * (4.2 - depth * 1.4));
-            float rippleGlint = pow(max(0.5 + 0.5 * sin(uv.x * 36.0 + t * 2.2 + fi * 3.1 + uv.y * 22.0), 0.0001), 5.0);
-            waterCol += float3(0.94, 0.78, 1.00) * moonPath * rippleGlint * 0.48;
-
-            scene = lerp(scene, waterCol, edgeAA);
+        // Pinpoint circular twinkling stars
+        float starFade = 1.0 - smoothstep(0.55, 0.92, ty);
+        if (starFade > 0.001) {
+            scene += (smoothStarLayer(uvAspect, 20.0, 0.84, t, 14.3) * 0.48
+                    + smoothStarLayer(uvAspect + 2.3, 34.0, 0.88, t * 0.85, 51.9) * 0.32) * starFade;
         }
+
+        // Soft drifting twilight clouds catching lavender moonlight
+        float cl = fbm(float2(uvAspect.x * 1.6 + t * 0.03, uvAspect.y * 3.2));
+        float cloudMask = smoothstep(0.45, 0.78, cl) * smoothstep(0.12, 0.65, ty) * (1.0 - smoothstep(0.84, 1.0, ty));
+        float mDist = length(p - moonPos);
+        float3 cloudCol = lerp(float3(0.14, 0.05, 0.28), float3(0.52, 0.26, 0.72), exp(-mDist * 2.2));
+        scene += cloudCol * cloudMask * 0.32;
+
+        // Luminous full lavender moon + atmospheric halo
+        float moonDisk = 1.0 - smoothstep(0.072, 0.080, mDist);
+        float moonGlow = exp(-mDist * 4.2);
+        float moonCrater = fbm((p - moonPos) * 26.0 + 2.1);
+        float3 moonFace = lerp(float3(0.86, 0.76, 0.98), float3(0.98, 0.94, 1.00), 0.5 + 0.5 * moonCrater);
+        scene += float3(0.56, 0.26, 0.86) * moonGlow * 0.50;
+        scene = lerp(scene, moonFace, moonDisk * 0.90);
+    } else {
+        // 2. TRUE 3D PERSPECTIVE ANIMATED OCEAN SURFACE
+        float dy = max(uv.y - horizonY, 0.0025);
+        float z = 0.34 / dy;
+        float x = (uv.x - 0.5) * aspect * z * 1.45;
+        float2 wp = float2(x, z);
+
+        // Compute 3D surface normal via central finite differences on the animated heightfield
+        float eps = 0.06 + z * 0.008;
+        float hC = oceanHeight(wp, t);
+        float hX = oceanHeight(wp + float2(eps, 0.0), t);
+        float hZ = oceanHeight(wp + float2(0.0, eps), t);
+
+        // Soften normal amplitude smoothly with distance so far horizon stays glassy & anti-aliased
+        float distAtten = 1.0 / (1.0 + z * 0.14);
+        float3 N = normalize(float3((hC - hX) * 0.55 * distAtten, 1.0, (hC - hZ) * 0.75 * distAtten));
+        float3 V = normalize(float3(-p.x * 0.65, dy * 1.65 + 0.12, -1.0));
+
+        // Fresnel sky reflection + deep royal violet water body
+        float ndotv = saturate(dot(N, -V));
+        float fresnel = pow(max(1.0 - ndotv, 0.0001), 3.2);
+
+        float3 deepWater = lerp(float3(0.055, 0.016, 0.155), float3(0.025, 0.008, 0.075), saturate(dy * 2.0));
+        float3 skyRefl   = lerp(float3(0.24, 0.08, 0.42), float3(0.56, 0.24, 0.82), saturate(N.z * 1.8 + 0.5));
+        float3 water = lerp(deepWater, skyRefl, saturate(0.18 + fresnel * 0.72));
+
+        // Subtle crest highlight on swells
+        float swellTip = smoothstep(0.25, 0.68, hC) * distAtten;
+        water += float3(0.32, 0.14, 0.56) * swellTip * 0.22;
+
+        // Sparkling liquid silver-lavender moonlight specular path dancing over 3D wave faces!
+        float3 R = reflect(V, N);
+        float specAlign = saturate(dot(normalize(float3(R.x, abs(R.y), R.z)), moonLightDir));
+        float specTight = pow(max(specAlign, 0.0001), 54.0);
+        float specBroad = pow(max(specAlign, 0.0001), 9.0);
+        float pathMask  = exp(-abs(p.x) * (3.2 - dy * 1.2));
+
+        water += float3(0.76, 0.46, 0.98) * specBroad * pathMask * 0.42;
+        water += float3(0.98, 0.90, 1.00) * specTight * (0.45 + 0.85 * pathMask) * 1.25;
+
+        // Seamless twilight mist blending water softly into the horizon
+        float mist = exp(-dy * 18.0);
+        scene = lerp(water, skyHor * 0.92, mist * 0.88);
     }
+
+    // Soft atmospheric violet glow hugging the horizon line
+    float horGlow = exp(-abs(uv.y - horizonY) * 28.0);
+    scene += float3(0.42, 0.16, 0.64) * horGlow * 0.26;
 
     float3 boxRim = lerp(float3(0.68, 0.34, 1.0), float3(0.92, 0.72, 1.0), 0.5 + 0.5 * sin(uv.x * 5.0 - t * 1.1));
     float _boxIn = 0.0;

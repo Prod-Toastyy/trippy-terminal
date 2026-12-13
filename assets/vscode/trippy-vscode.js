@@ -101,64 +101,74 @@
         }
       }
     } else if (theme === 'winter-campfire') {
-      // Cozy Campfire (no snow!)
-      const sky = ctx.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#070918');
-      sky.addColorStop(1, '#140c0e');
-      ctx.fillStyle = sky;
+      // Cozy Fireplace Window: dark firelit brick hearth, glowing coal bed, charred logs, volumetric flames & embers
+      ctx.fillStyle = '#0c0807';
       ctx.fillRect(0, 0, w, h);
-      // Stars
-      for (let i = 0; i < 36; i++) {
-        const sx = ((i * 97 + 19) % w);
-        const sy = ((i * 53 + 11) % (h * 0.55));
-        const tw = 0.35 + 0.65 * Math.sin(t * 2.3 + i * 3.1);
-        ctx.fillStyle = `rgba(230,238,255,${tw * 0.55})`;
-        ctx.fillRect(sx, sy, 2, 2);
+      const flick = 0.88 + 0.08 * Math.sin(t * 4.8) + 0.04 * Math.cos(t * 7.2);
+      const cx = w * 0.5, hy = h * 0.90;
+      // Subtle brick firebox wall lit by flickering hearth glow
+      const bw = 44, bh = 22;
+      for (let row = 0; row * bh < h; row++) {
+        const y = row * bh;
+        const offX = (row % 2) * (bw * 0.5);
+        for (let col = -1; col * bw < w + bw; col++) {
+          const x = col * bw + offX;
+          const dist = Math.hypot((x + bw * 0.5 - cx) * 0.8, (y + bh * 0.5 - (hy - 40)));
+          const glow = Math.exp(-dist / (Math.min(w, h) * 0.55)) * flick;
+          ctx.fillStyle = `rgba(${Math.round(28 + glow * 95)},${Math.round(16 + glow * 34)},${Math.round(13 + glow * 10)},0.65)`;
+          ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+        }
       }
-      const cx = w * 0.5, cy = h * 0.72;
-      const flick = 0.88 + 0.12 * Math.sin(t * 6.8) * Math.cos(t * 4.1);
-      // Radial hearth glow
-      const rg = ctx.createRadialGradient(cx, cy - 10, 8, cx, cy - 10, Math.min(w, h) * 0.58);
-      rg.addColorStop(0, `rgba(255,140,36,${0.48 * flick})`);
-      rg.addColorStop(0.45, `rgba(210,72,18,${0.20 * flick})`);
+      // Warm radial hearth light + glowing coal bed
+      const rg = ctx.createRadialGradient(cx, hy - 26, 12, cx, hy - 26, Math.max(w, h) * 0.58);
+      rg.addColorStop(0, `rgba(255,142,34,${0.48 * flick})`);
+      rg.addColorStop(0.42, `rgba(205,64,14,${0.20 * flick})`);
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, w, h);
-      // Stone ring + logs
-      ctx.fillStyle = 'rgba(72,48,38,0.85)';
-      for (let s = 0; s < 7; s++) {
-        const a = -0.2 + (s / 6) * (Math.PI + 0.4);
-        ctx.beginPath();
-        ctx.ellipse(cx + Math.cos(a) * 46, cy + 16 + Math.sin(a) * 10, 9, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = '#5c2e16';
-      ctx.lineWidth = 7;
+      const cg = ctx.createRadialGradient(cx, hy + 4, 8, cx, hy + 4, w * 0.32);
+      cg.addColorStop(0, `rgba(255,175,48,${0.85 * flick})`);
+      cg.addColorStop(0.5, `rgba(215,52,12,${0.55 * flick})`);
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, hy - 34, w, h - (hy - 34));
+      // Charred firewood logs
+      ctx.strokeStyle = '#2d160c';
+      ctx.lineWidth = 11;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx - 34, cy + 16); ctx.lineTo(cx + 34, cy + 6);
-      ctx.moveTo(cx - 34, cy + 6);  ctx.lineTo(cx + 34, cy + 16);
+      ctx.moveTo(cx - w * 0.20, hy + 4); ctx.lineTo(cx + w * 0.04, hy - 14);
+      ctx.moveTo(cx + w * 0.20, hy + 5); ctx.lineTo(cx - w * 0.05, hy - 16);
+      ctx.moveTo(cx - w * 0.14, hy + 10); ctx.lineTo(cx + w * 0.14, hy + 8);
       ctx.stroke();
-      // Dancing multi-layer flames
-      const sway = Math.sin(t * 5.2) * 6;
-      const drawFlame = (rx, ry, col) => {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(cx - rx, cy + 8);
-        ctx.quadraticCurveTo(cx - rx * 0.8, cy - ry * 0.6, cx + sway * (ry / 60), cy - ry);
-        ctx.quadraticCurveTo(cx + rx * 0.8, cy - ry * 0.6, cx + rx, cy + 8);
-        ctx.closePath();
-        ctx.fill();
-      };
-      drawFlame(28, 68 * flick, 'rgba(245,62,14,0.78)');
-      drawFlame(18, 48 * flick, 'rgba(255,152,24,0.85)');
-      drawFlame(9,  28 * flick, 'rgba(255,238,162,0.92)');
-      // Rising sparks & fireflies
+      // Multi-plume organic rising fireplace flames
+      const plumes = [
+        { ox: -w * 0.10, rx: 32, ry: h * 0.22, ph: 1.1 },
+        { ox: 0,         rx: 46, ry: h * 0.30, ph: 0.0 },
+        { ox:  w * 0.10, rx: 34, ry: h * 0.24, ph: 2.4 },
+      ];
+      plumes.forEach(pl => {
+        const px = cx + pl.ox;
+        const sway = Math.sin(t * 3.8 + pl.ph) * 10 + Math.cos(t * 6.1 + pl.ph) * 5;
+        const drawLick = (rx, ry, col) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(px - rx, hy);
+          ctx.quadraticCurveTo(px - rx * 0.7, hy - ry * 0.55, px + sway, hy - ry);
+          ctx.quadraticCurveTo(px + rx * 0.7, hy - ry * 0.55, px + rx, hy);
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawLick(pl.rx, pl.ry * flick, 'rgba(225,52,12,0.58)');
+        drawLick(pl.rx * 0.68, pl.ry * 0.72 * flick, 'rgba(255,142,24,0.72)');
+        drawLick(pl.rx * 0.36, pl.ry * 0.42 * flick, 'rgba(255,236,156,0.85)');
+      });
+      // Rising glowing round embers
       for (let i = 0; i < 24; i++) {
-        const p = ((t * (0.18 + (i % 4) * 0.05) + i * 0.19) % 1);
-        const sx = cx + Math.sin(t * 1.8 + i * 2.3) * (20 + p * 65) + ((i % 2 === 0 ? 1 : -1) * (i % 5) * 6);
-        const sy = cy - p * (h * 0.65);
-        ctx.fillStyle = `rgba(255,196,72,${(1 - p) * 0.85})`;
+        const p = ((t * (0.14 + (i % 4) * 0.04) + i * 0.19) % 1);
+        const sx = cx + Math.sin(t * 1.5 + i * 2.3) * (28 + p * 85) + ((i % 2 === 0 ? 1 : -1) * (i % 6) * 14);
+        const sy = hy - p * (h * 0.82);
+        ctx.fillStyle = `rgba(255,176,58,${(1 - p) * 0.80})`;
         ctx.beginPath();
         ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
         ctx.fill();
@@ -252,53 +262,79 @@
         ctx.stroke();
       }
     } else if (theme === 'sakura-pink') {
+      // Sakura Twilight: deep indigo -> rose mist, ivory-rose moon, swaying sakura bough & fluttering petals
       const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#180715');
-      g.addColorStop(1, '#3b0c2d');
+      g.addColorStop(0, '#070615');
+      g.addColorStop(0.55, '#190a22');
+      g.addColorStop(1, '#360f28');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 28; i++) {
-        const px = ((w - ((i * 73 + t * (28 + (i % 4) * 10)) % w)) + w) % w;
-        const py = (i * 47 + t * (20 + (i % 3) * 12)) % h;
+      // Glowing rose-ivory full moon in upper-right
+      const mx = w * 0.82, my = h * 0.26;
+      const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 85);
+      mg.addColorStop(0, 'rgba(255,238,245,0.85)');
+      mg.addColorStop(0.28, 'rgba(235,125,180,0.34)');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, 0, w, h);
+      // Swaying cherry bough upper-left
+      const br = Math.sin(t * 0.8) * 5;
+      ctx.strokeStyle = 'rgba(22,10,24,0.85)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-10, h * 0.04);
+      ctx.quadraticCurveTo(w * 0.16, h * 0.16 + br * 0.4, w * 0.34, h * 0.22 + br);
+      ctx.stroke();
+      // Fluttering sakura petals
+      for (let i = 0; i < 24; i++) {
+        const px = ((w - ((i * 83 + t * (22 + (i % 4) * 8) + Math.sin(t + i) * 18) % w)) + w) % w;
+        const py = (i * 53 + t * (16 + (i % 3) * 9)) % h;
+        const fl = 0.45 + 0.55 * Math.abs(Math.cos(t * 1.7 + i * 2.1));
         ctx.save();
         ctx.translate(px, py);
-        ctx.rotate(t * 1.4 + i);
-        ctx.fillStyle = `rgba(255,${155 + (i % 4) * 20},215,0.68)`;
+        ctx.rotate(t * 1.1 + i);
+        ctx.scale(1, fl);
+        ctx.fillStyle = `rgba(255,${172 + (i % 4) * 18},224,0.72)`;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 6, 3.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 5.5, 2.8, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     } else if (theme === 'purple-ocean') {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#0d0522');
-      g.addColorStop(0.5, '#2b0d4e');
-      g.addColorStop(1, '#120528');
+      // 3D Moonlit Purple Ocean: velvety twilight sky, lavender moon & shimmering perspective moonlight reflections
+      const horY = h * 0.50;
+      const g = ctx.createLinearGradient(0, 0, 0, horY);
+      g.addColorStop(0, '#08041a');
+      g.addColorStop(0.65, '#1d0a3c');
+      g.addColorStop(1, '#441768');
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, w, horY);
       // Lavender moon
-      const mg = ctx.createRadialGradient(w * 0.5, h * 0.24, 6, w * 0.5, h * 0.24, 72);
-      mg.addColorStop(0, 'rgba(242,226,255,0.75)');
-      mg.addColorStop(0.3, 'rgba(182,110,255,0.35)');
+      const mg = ctx.createRadialGradient(w * 0.5, horY * 0.48, 5, w * 0.5, horY * 0.48, 72);
+      mg.addColorStop(0, 'rgba(246,232,255,0.88)');
+      mg.addColorStop(0.28, 'rgba(182,110,255,0.36)');
       mg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = mg;
-      ctx.fillRect(0, 0, w, h);
-      // 5 rolling purple water waves
-      for (let wi = 0; wi < 5; wi++) {
-        const baseY = h * (0.48 + wi * 0.11);
-        const dir = wi % 2 === 0 ? 1 : -1;
+      ctx.fillRect(0, 0, w, horY);
+      // Deep 3D ocean base
+      const wg = ctx.createLinearGradient(0, horY, 0, h);
+      wg.addColorStop(0, '#3a145c');
+      wg.addColorStop(0.25, '#19083a');
+      wg.addColorStop(1, '#09031c');
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, horY, w, h - horY);
+      // Perspective animated moonlight shimmer streaks across 3D water surface
+      for (let i = 0; i < 34; i++) {
+        const f = i / 34;
+        const y = horY + Math.pow(f, 1.55) * (h - horY);
+        const span = 18 + f * w * 0.24;
+        const shift = Math.sin(t * (1.2 + f * 1.4) + i * 1.7) * (8 + f * 24);
+        const alpha = (0.14 + 0.34 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 2.9))) * (0.4 + 0.6 * f);
+        ctx.strokeStyle = `rgba(232,192,255,${alpha})`;
+        ctx.lineWidth = 1.0 + f * 2.2;
         ctx.beginPath();
-        ctx.moveTo(0, h);
-        for (let x = 0; x <= w + 16; x += 16) {
-          const wy = baseY + Math.sin(x * (0.012 + wi * 0.003) + t * (0.9 + wi * 0.35) * dir + wi * 2) * (8 + wi * 3);
-          ctx.lineTo(x, wy);
-        }
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fillStyle = `rgba(${42 + wi * 16},${14 + wi * 8},${92 + wi * 24},0.72)`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(225,185,255,${0.25 + wi * 0.08})`;
-        ctx.lineWidth = 1.6;
+        ctx.moveTo(w * 0.5 - span * 0.5 + shift, y);
+        ctx.lineTo(w * 0.5 + span * 0.5 + shift, y);
         ctx.stroke();
       }
     } else if (theme === 'cyber-synthwave') {
