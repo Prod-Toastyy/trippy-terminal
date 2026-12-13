@@ -165,8 +165,8 @@ namespace TrippyTerminal
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.17.0";
-        public const string AssetsVersion = "2.17.0";
+        public const string AppVersion = "2.18.0";
+        public const string AssetsVersion = "2.18.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
         public const string CommunityManifestUrl = "https://raw.githubusercontent.com/Prod-Toastyy/trippy-terminal/main/community-themes/manifest.json";
@@ -474,6 +474,36 @@ namespace TrippyTerminal
                 "#050610", "4", "cosmic-blackhole",
                 Color.FromArgb(8, 10, 26), Color.FromArgb(238, 126, 36), Color.FromArgb(95, 138, 245),
                 Color.FromArgb(245, 156, 62)));
+
+            list.Add(MakeTheme(
+                "rainy-lofi",
+                new string[] { "rain", "rainy", "lofi", "window", "rainy-lofi" },
+                "Rainy Window", "toastyy",
+                "Late-night wet window glass with sliding gravity raindrops, condensation & neon city bokeh",
+                "rainy-lofi.hlsl", "trippy-statusline.js", "rainy-lofi",
+                "#0B0D18", "4", "rainy-lofi",
+                Color.FromArgb(16, 20, 42), Color.FromArgb(62, 132, 212), Color.FromArgb(232, 92, 152),
+                Color.FromArgb(102, 217, 239)));
+
+            list.Add(MakeTheme(
+                "biolum-abyss",
+                new string[] { "abyss", "jellyfish", "biolum", "deepsea", "biolum-abyss" },
+                "Bioluminescent Abyss", "toastyy",
+                "Deep midnight ocean with pulsing glowing jellyfish, rising bubbles & surface light shafts",
+                "biolum-abyss.hlsl", "trippy-statusline.js", "biolum-abyss",
+                "#040A14", "4", "biolum-abyss",
+                Color.FromArgb(6, 22, 42), Color.FromArgb(14, 152, 172), Color.FromArgb(124, 78, 255),
+                Color.FromArgb(40, 240, 210)));
+
+            list.Add(MakeTheme(
+                "storm-clouds",
+                new string[] { "storm", "lightning", "thunder", "clouds", "storm-clouds" },
+                "Midnight Storm", "toastyy",
+                "Volumetric dark thunderclouds with sheet-lightning glow, forked lightning bolts & storm rain",
+                "storm-clouds.hlsl", "trippy-statusline.js", "storm-clouds",
+                "#090B12", "4", "storm-clouds",
+                Color.FromArgb(14, 19, 34), Color.FromArgb(46, 68, 118), Color.FromArgb(168, 204, 255),
+                Color.FromArgb(138, 180, 255)));
 
             // Auto-discover any extra custom .hlsl shaders in ~/.terminal-shaders/
             if (Directory.Exists(ShadersDir))

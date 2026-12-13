@@ -53,7 +53,6 @@ $appArgs += @(
     "$PSScriptRoot\src\AiCliDialog.cs",
     "$PSScriptRoot\src\StatusBarDialog.cs",
     "$PSScriptRoot\src\ThemeStudioDialog.cs",
-    "$PSScriptRoot\src\CommunityBrowserDialog.cs",
     "$PSScriptRoot\src\CustomizeDialog.cs",
     "$PSScriptRoot\src\MainForm.cs",
     "$PSScriptRoot\src\Program.cs"

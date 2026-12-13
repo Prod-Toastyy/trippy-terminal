@@ -451,6 +451,83 @@
       ctx.strokeStyle = 'rgba(255,224,148,0.88)';
       ctx.lineWidth = 4;
       ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+    } else if (theme === 'rainy-lofi') {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#070a18');
+      g.addColorStop(1, '#191228');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      // Soft blurred city bokeh
+      const cols = ['rgba(255,176,78,0.18)', 'rgba(68,195,255,0.18)', 'rgba(248,96,158,0.18)', 'rgba(170,120,255,0.16)'];
+      for (let i = 0; i < 16; i++) {
+        const bx = ((i * 113 + 37) % w);
+        const by = h * 0.35 + ((i * 59) % (h * 0.60));
+        const br = 18 + (i % 4) * 12;
+        const rg = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+        rg.addColorStop(0, cols[i % cols.length]);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+      }
+      // Sticky sliding raindrops downward with trails
+      for (let i = 0; i < 24; i++) {
+        const raw = t * (0.14 + (i % 5) * 0.03) + i * 0.37;
+        const sticky = raw + Math.sin(raw * Math.PI * 2) * 0.08;
+        const dy = ((sticky % 1) + 1) % 1 * (h + 40) - 20;
+        const dx = ((i * 89 + 23) % w) + Math.sin(dy * 0.03 + i) * 5;
+        ctx.strokeStyle = 'rgba(180,215,255,0.14)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(dx, Math.max(0, dy - 38)); ctx.lineTo(dx, dy); ctx.stroke();
+        ctx.fillStyle = 'rgba(205,230,255,0.45)';
+        ctx.beginPath(); ctx.ellipse(dx, dy, 2.2, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (theme === 'biolum-abyss') {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#061a2c');
+      g.addColorStop(1, '#020612');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      for (let j = 0; j < 3; j++) {
+        const jx = w * (0.24 + j * 0.28) + Math.sin(t * 0.3 + j * 2) * 24;
+        const jy = h * (0.38 + (j % 2) * 0.20) + Math.cos(t * 0.4 + j) * 14;
+        const pulse = Math.sin(t * 1.8 + j * 2.1);
+        const rx = 20 + pulse * 3;
+        ctx.strokeStyle = j === 1 ? 'rgba(130,115,255,0.65)' : 'rgba(38,240,215,0.65)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(jx, jy, rx, Math.PI, 0); ctx.stroke();
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.moveTo(jx + k * 6, jy);
+          ctx.quadraticCurveTo(jx + k * 6 + Math.sin(t * 2 + k) * 8, jy + 22, jx + k * 5, jy + 44);
+          ctx.stroke();
+        }
+      }
+    } else if (theme === 'storm-clouds') {
+      ctx.fillStyle = '#090d1a';
+      ctx.fillRect(0, 0, w, h);
+      const cyc = 5.6;
+      const sid = Math.floor(t / cyc);
+      const lt = t % cyc;
+      const flash = Math.exp(-lt * 9.5) + Math.exp(-Math.abs(lt - 0.14) * 30) * 0.7;
+      if (flash > 0.04) {
+        const bx = w * (0.20 + ((sid * 37) % 60) * 0.01);
+        const rg = ctx.createRadialGradient(bx, h * 0.14, 4, bx, h * 0.14, w * 0.45);
+        rg.addColorStop(0, `rgba(145,190,255,${Math.min(0.45, flash * 0.38)})`);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = `rgba(235,246,255,${Math.min(1, flash)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let px = bx, py = h * 0.06;
+        ctx.moveTo(px, py);
+        for (let s = 1; s <= 6; s++) {
+          px += (((sid * 17 + s * 29) % 40) - 20);
+          py = h * (0.06 + s * 0.14);
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
