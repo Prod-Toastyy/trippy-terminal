@@ -9,7 +9,7 @@ A lightweight Windows desktop app & CLI switcher for animated **Windows Terminal
    - **Choose your install folder** (default: `%LOCALAPPDATA%\Programs\trippy-terminal`, no admin required).
    - **Automatic Prerequisites**: Installs **JetBrainsMono Nerd Font** (required for icons & stylized status bar glyphs) and portable **Node.js LTS** (if Stylized Status Bar is enabled).
    - **Optional Stylized Status Bar**: Choose whether to turn on the stylized status bar during install—or toggle it on/off anytime inside the app!
-   - **Customize & Preferences Menu**: Fine-tune text readability (**Auto**, **Crisp Text Shadow**, **Soft Dim Halo**, **Frosted Glass Boxes**, **High-Contrast Cards**, or **Off**), **Shader Brightness**, **Phosphor Bloom**, **Windows Terminal Acrylic Blur**, **Window Opacity**, **Font Size**, and **Auto-Update on launch**—all live-reloaded!
+   - **Customize & Preferences Menu**: Fine-tune **CRT Effect** slider (scanlines + RGB split + vignette), **Wavy Text** (`auto` on Trippy Aurora, Liquid Gold, RGB Hyperdrive & Purple Ocean / `on` / `off`), **Text Readability** (`off` default or clean dark `shadow`), **Shader Brightness**, **Phosphor Bloom**, **Windows Terminal Acrylic Blur**, **Window Opacity**, **Font Size**, **VS Code Terminal Sync**, and **Auto-Update on launch**—all live-reloaded!
    - **Auto-Updates**: Checks GitHub Releases on open (silently skipped if offline, and toggleable in **Customize & Preferences**).
    - Adds the **`trippy`** terminal command, Start Menu shortcut, and a clean entry in Windows Installed Apps.
 
@@ -42,8 +42,9 @@ trippy campfire     # Switch to Cozy Campfire (live!)
 trippy purple       # Switch to Purple Ocean Waves (live!)
 trippy bar on       # Turn on Stylized Status Bar
 trippy bar off      # Turn off Stylized Status Bar
-trippy boxes on     # Turn on Frosted Text Boxes behind text & chat messages
-trippy boxes off    # Turn off Frosted Text Boxes (full unfiltered shader)
+trippy crt 60       # Set CRT scanlines & RGB split strength (0-100%)
+trippy wavy on      # Enable side-to-side wavy text (auto | on | off)
+trippy shadow on    # Toggle clean dark drop-shadow behind letters (off | shadow)
 trippy version      # Show installed version
 trippy update       # Check & install latest GitHub Release from CLI
 trippy default      # Reset Windows Terminal, prompt, and statusline to default

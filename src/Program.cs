@@ -100,21 +100,56 @@ namespace TrippyTerminal
                     return 0;
                 }
 
-                if (cmd == "--boxes" || cmd == "boxes" || cmd == "textboxes" || cmd == "readability")
+                if (cmd == "--boxes" || cmd == "boxes" || cmd == "textboxes" || cmd == "readability" || cmd == "shadow")
                 {
                     UserPreferences prefs = ThemeManager.GetPreferences();
                     if (args.Length < 2)
                     {
                         Console.WriteLine("Text readability mode: " + prefs.TextReadabilityMode);
-                        Console.WriteLine("Usage: trippy boxes auto | off | shadow | halo | glass | cards");
+                        Console.WriteLine("Usage: trippy shadow off | shadow");
                         return 0;
                     }
                     string mode = args[1].Trim().ToLowerInvariant();
-                    if (mode == "on" || mode == "true" || mode == "1") mode = "auto";
-                    if (mode == "false" || mode == "0") mode = "off";
-                    prefs.TextReadabilityMode = mode;
+                    prefs.TextReadabilityMode = (mode == "shadow" || mode == "on" || mode == "true" || mode == "1") ? "shadow" : "off";
                     ThemeManager.ApplyPreferencesLive(prefs);
-                    Console.WriteLine("Text readability mode set to '" + mode + "' (Windows Terminal updates live).");
+                    Console.WriteLine("Text readability mode set to '" + prefs.TextReadabilityMode + "' (Windows Terminal updates live).");
+                    return 0;
+                }
+
+                if (cmd == "--wavy" || cmd == "wavy")
+                {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("Wavy text mode: " + prefs.WavyTextMode);
+                        Console.WriteLine("Usage: trippy wavy auto | on | off");
+                        return 0;
+                    }
+                    string mode = args[1].Trim().ToLowerInvariant();
+                    prefs.WavyTextMode = (mode == "on" || mode == "off") ? mode : "auto";
+                    ThemeManager.ApplyPreferencesLive(prefs);
+                    Console.WriteLine("Wavy text set to '" + prefs.WavyTextMode + "' (Windows Terminal updates live).");
+                    return 0;
+                }
+
+                if (cmd == "--crt" || cmd == "crt")
+                {
+                    UserPreferences prefs = ThemeManager.GetPreferences();
+                    if (args.Length < 2)
+                    {
+                        Console.WriteLine("CRT strength: " + prefs.CrtStrength + "%");
+                        Console.WriteLine("Usage: trippy crt <0-100>");
+                        return 0;
+                    }
+                    int val;
+                    if (!int.TryParse(args[1].Trim().TrimEnd('%'), out val))
+                    {
+                        Console.WriteLine("Usage: trippy crt <0-100>");
+                        return 1;
+                    }
+                    prefs.CrtStrength = Math.Max(0, Math.Min(100, val));
+                    ThemeManager.ApplyPreferencesLive(prefs);
+                    Console.WriteLine("CRT strength set to " + prefs.CrtStrength + "% (Windows Terminal updates live).");
                     return 0;
                 }
 

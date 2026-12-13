@@ -1,6 +1,8 @@
-#define TRIPPY_TEXT_MODE 3
+#define TRIPPY_TEXT_MODE 0
 #define TRIPPY_BG_INTENSITY 0.85
 #define TRIPPY_BLOOM_STRENGTH 0.70
+#define TRIPPY_CRT_STRENGTH 0.45
+#define TRIPPY_WAVY_TEXT 0
 // Matrix Aurora: Mirrored half-width Japanese Katakana mixed with digits,
 // symbols, and Latin letters cascading in 2 depth layers over rippling Aurora Borealis curtains.
 Texture2D shaderTexture;
@@ -21,27 +23,27 @@ cbuffer PixelShaderSettings {
 // [28..31] Symbols (:, +, =, *)
 // [32..35] Latin letters (Z, N, R, X)
 static const uint GLYPHS[36] = {
-    // 0..19: Katakana (Ã¯Â½Â± Ã¯Â½Â² Ã¯Â½Â³ Ã¯Â½Â´ Ã¯Â½Âµ Ã¯Â½Â¶ Ã¯Â½Â· Ã¯Â½Â¸ Ã¯Â½Â¹ Ã¯Â½Âº Ã¯Â½Â» Ã¯Â½Â¼ Ã¯Â½Â½ Ã¯Â½Â¾ Ã¯Â¾â‚¬ Ã¯Â¾Â Ã¯Â¾â€š Ã¯Â¾Æ’ Ã¯Â¾â€¦ Ã¯Â¾â€ )
-    G(31,  1,  6,  4,  8, 16), // Ã¯Â½Â±
-    G( 2,  4, 12, 20,  4,  4), // Ã¯Â½Â²
-    G( 4, 31, 17,  2,  4,  8), // Ã¯Â½Â³
-    G(31,  4,  4,  4,  4, 31), // Ã¯Â½Â´
-    G( 2, 31,  6, 10, 18,  6), // Ã¯Â½Âµ
-    G( 4, 31,  5,  9, 17,  2), // Ã¯Â½Â¶
-    G( 4, 30,  4, 31,  2,  2), // Ã¯Â½Â·
-    G( 4, 15, 17,  2,  4,  8), // Ã¯Â½Â¸
-    G( 8, 31, 18,  2,  4,  8), // Ã¯Â½Â¹
-    G(31,  1,  1,  1,  1, 31), // Ã¯Â½Âº
-    G(10, 31, 10,  2,  4,  8), // Ã¯Â½Â»
-    G(16,  9, 17,  2,  4, 24), // Ã¯Â½Â¼
-    G(31,  2,  4, 10, 17,  1), // Ã¯Â½Â½
-    G( 8, 31,  9, 10,  8, 15), // Ã¯Â½Â¾
-    G( 4, 15, 21,  2,  4,  8), // Ã¯Â¾â‚¬
-    G( 7,  4, 31,  4,  4,  8), // Ã¯Â¾Â
-    G(21, 21,  1,  2,  4,  8), // Ã¯Â¾â€š
-    G(14,  0, 31,  4,  4,  8), // Ã¯Â¾Æ’
-    G( 4, 31,  4,  4,  8, 16), // Ã¯Â¾â€¦
-    G( 0, 14,  0,  0, 31,  0), // Ã¯Â¾â€ 
+    // 0..19: Katakana (ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â± ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â² ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â³ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â´ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Âµ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¶ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â· ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¸ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¹ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Âº ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â» ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¼ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â½ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¾ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾Ãƒâ€šÃ‚Â ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾Ãƒâ€ Ã¢â‚¬â„¢ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â )
+    G(31,  1,  6,  4,  8, 16), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â±
+    G( 2,  4, 12, 20,  4,  4), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â²
+    G( 4, 31, 17,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â³
+    G(31,  4,  4,  4,  4, 31), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â´
+    G( 2, 31,  6, 10, 18,  6), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Âµ
+    G( 4, 31,  5,  9, 17,  2), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¶
+    G( 4, 30,  4, 31,  2,  2), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â·
+    G( 4, 15, 17,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¸
+    G( 8, 31, 18,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¹
+    G(31,  1,  1,  1,  1, 31), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Âº
+    G(10, 31, 10,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â»
+    G(16,  9, 17,  2,  4, 24), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¼
+    G(31,  2,  4, 10, 17,  1), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â½
+    G( 8, 31,  9, 10,  8, 15), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â½Ãƒâ€šÃ‚Â¾
+    G( 4, 15, 21,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
+    G( 7,  4, 31,  4,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾Ãƒâ€šÃ‚Â
+    G(21, 21,  1,  2,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡
+    G(14,  0, 31,  4,  4,  8), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾Ãƒâ€ Ã¢â‚¬â„¢
+    G( 4, 31,  4,  4,  8, 16), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦
+    G( 0, 14,  0,  0, 31,  0), // ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¾ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â 
     // 20..27: Numbers (0, 1, 2, 3, 5, 7, 8, 9)
     G(14, 19, 21, 25, 17, 14), // 0
     G( 4, 12,  4,  4,  4, 14), // 1
@@ -175,24 +177,40 @@ float3 auroraBorealis(float2 uv, float t) {
     return col * heightFade;
 }
 
-// Returns float3 final composited color:
-//   Mode 0: Off (pure shader)
-//   Mode 1: Crisp dark drop-shadow behind each letter (no boxes)
-//   Mode 2: Solid black rounded rectangles (no outline)
-//   Mode 3: Solid black rounded rectangles + crisp theme-matched outline
-//   Mode 4: Solid black rounded rectangles + crisp pure white outline
+float2 applyWavyUv(float2 uv) {
+#if TRIPPY_WAVY_TEXT
+    uv.x += sin(uv.y * 18.0 + Time * 1.6) * 0.00075;
+#endif
+    return uv;
+}
+
+float4 sampleTerminalCrt(float2 uv) {
+    float4 base = shaderTexture.Sample(samplerState, uv);
+    if (TRIPPY_CRT_STRENGTH <= 0.001) return base;
+    float shift = (1.5 + 0.5 * sin(Time * 2.0)) * TRIPPY_CRT_STRENGTH / max(Resolution.x, 1.0);
+    float r = shaderTexture.Sample(samplerState, uv + float2(shift, 0.0)).r;
+    float b = shaderTexture.Sample(samplerState, uv - float2(shift, 0.0)).b;
+    return float4(r, base.g, b, base.a);
+}
+
+float3 applyCrtScanlines(float3 color, float2 uv) {
+    if (TRIPPY_CRT_STRENGTH <= 0.001) return color;
+    float scan = 1.0 - 0.14 * TRIPPY_CRT_STRENGTH * (0.5 - 0.5 * sin(uv.y * Resolution.y * 1.5));
+    float2 v = uv * (1.0 - uv);
+    float vig = pow(max(v.x * v.y * 16.0, 0.0001), 0.12 * TRIPPY_CRT_STRENGTH);
+    return color * scan * vig;
+}
+
+// Readability modes: 0 = Off (default), 1 = Clean crisp dark drop-shadow behind each letter
 float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, float3 themeOutline, out float boxInside) {
     scene *= TRIPPY_BG_INTENSITY;
     boxInside = 0.0;
-
-#if TRIPPY_TEXT_MODE == 0
-    return baseColor + scene * bgMask;
-#elif TRIPPY_TEXT_MODE == 1
+#if TRIPPY_TEXT_MODE == 1
     float2 px = max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
     float shadow = 0.0;
     float2 offs[5] = {
-        float2(-1.4, 0.0), float2(1.4, 0.0), float2(0.0, -1.4),
-        float2(0.0, 1.4), float2(-1.8, -1.8)
+        float2(-1.3, 0.0), float2(1.3, 0.0), float2(0.0, -1.3),
+        float2(0.0, 1.3), float2(-1.6, -1.6)
     };
     [unroll]
     for (int i = 0; i < 5; i++) {
@@ -201,58 +219,16 @@ float3 applyTextBox(float3 baseColor, float3 scene, float bgMask, float2 uv, flo
         float sl = dot(s, float3(0.299, 0.587, 0.114));
         shadow = max(shadow, smoothstep(0.07, 0.19, max(dBg * 0.85, sl - 0.11)));
     }
-    float3 darkBg = lerp(baseColor + scene * bgMask, float3(0.01, 0.01, 0.015), shadow * bgMask * 0.94);
-    boxInside = shadow * 0.7;
-    return darkBg;
+    boxInside = shadow * 0.65;
+    return lerp(baseColor + scene * bgMask, float3(0.01, 0.01, 0.015), shadow * bgMask * 0.92);
 #else
-    // Smooth rounded-rectangle coverage around text rows & chat blocks
-    float2 stepPx = float2(3.2, 3.2) * max(1.0, Scale) / max(Resolution, float2(1.0, 1.0));
-    float cover = 0.0;
-    [unroll]
-    for (int iy = -2; iy <= 2; iy++) {
-        [unroll]
-        for (int ix = -4; ix <= 4; ix++) {
-            // Rounded corners: skip outermost diagonal corners
-            if (!((abs(ix) == 4 && abs(iy) == 2) || (abs(ix) == 3 && abs(iy) == 2))) {
-                float2 off = float2((float)ix, (float)iy);
-                float3 s = shaderTexture.Sample(samplerState, uv + off * stepPx).rgb;
-                float dBg = length(s - Background.rgb);
-                float sl = dot(s, float3(0.299, 0.587, 0.114));
-                float hit = smoothstep(0.07, 0.19, max(dBg * 0.85, sl - 0.11));
-                // Flat rectangular interior with crisp rounded corners
-                float2 q = max(abs(off) - float2(2.6, 1.0), 0.0);
-                float d = length(q) / 1.45;
-                float w = saturate(1.0 - smoothstep(0.35, 1.05, d));
-                cover = max(cover, hit * w);
-            }
-        }
-    }
-
-    float fill = smoothstep(0.34, 0.52, cover);
-    float rim  = smoothstep(0.14, 0.28, cover) * (1.0 - smoothstep(0.36, 0.50, cover));
-    boxInside  = fill;
-
-    // Outside box: full vibrant shader; inside box: pure crisp black behind text!
-    float3 outsideCol = baseColor + scene * bgMask;
-    float3 blackCard  = float3(0.018, 0.018, 0.025);
-    float3 col = lerp(outsideCol, blackCard, fill * bgMask * 0.96);
-
-#if TRIPPY_TEXT_MODE == 3
-    // Crisp theme-tinted outline (blended slightly toward white for clean definition)
-    float3 crispRim = lerp(themeOutline, float3(0.95, 0.96, 1.0), 0.35);
-    col = lerp(col, crispRim, rim * bgMask * 0.90);
-#elif TRIPPY_TEXT_MODE == 4
-    // Pure crisp white outline
-    col = lerp(col, float3(0.92, 0.94, 0.98), rim * bgMask * 0.90);
-#endif
-
-    return col;
+    return baseColor + scene * bgMask;
 #endif
 }
 
 float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
-    float2 uv = tex;
-    float4 src = shaderTexture.Sample(samplerState, uv);
+    float2 uv = applyWavyUv(tex);
+    float4 src = sampleTerminalCrt(uv);
     float3 color = src.rgb;
 
     float luma = dot(color, float3(0.299, 0.587, 0.114));
@@ -286,9 +262,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
     ) * 0.25;
     color += blur * 0.20 * TRIPPY_BLOOM_STRENGTH * (1.0 - _boxIn * 0.85);
 
-    // Subtle CRT scanlines
-    float scanline = 0.95 + 0.05 * sin(uv.y * Resolution.y * 1.5);
-    color *= scanline;
+    color = applyCrtScanlines(color, uv);
 
     return float4(saturate(color), src.a);
 }

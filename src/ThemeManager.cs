@@ -46,34 +46,40 @@ namespace TrippyTerminal
     {
         public bool AutoUpdateOnLaunch;
         public bool StylizedStatusBar;
-        public string TextReadabilityMode; // "auto", "off", "shadow", "halo", "glass", "cards"
+        public string TextReadabilityMode; // "off" (default), "shadow"
         public int BackgroundIntensity;    // 20..100
         public int BloomStrength;          // 0..100
+        public int CrtStrength;            // 0..100
+        public string WavyTextMode;        // "auto" (default), "on", "off"
         public bool UseAcrylic;
         public int WindowOpacity;          // 40..100
         public int FontSize;               // 9..18
         public bool HidePowerShellBanner;  // removes Windows PowerShell 5.1 copyright banner (-NoLogo)
         public bool SlimEdgesNoScrollbar;  // 0px padding + hidden scrollbar (no black bars!)
+        public bool SyncVsCodeTerminal;    // applies theme colors, Nerd Font, font size & -NoLogo to VS Code terminal
 
         public UserPreferences()
         {
             AutoUpdateOnLaunch = true;
             StylizedStatusBar = true;
-            TextReadabilityMode = "auto";
+            TextReadabilityMode = "off";
             BackgroundIntensity = 85;
             BloomStrength = 70;
+            CrtStrength = 45;
+            WavyTextMode = "auto";
             UseAcrylic = false;
             WindowOpacity = 100;
             FontSize = 11;
             HidePowerShellBanner = true;
             SlimEdgesNoScrollbar = true;
+            SyncVsCodeTerminal = true;
         }
     }
 
     public static class ThemeManager
     {
-        public const string AppVersion = "2.8.1";
-        public const string AssetsVersion = "2.8.1";
+        public const string AppVersion = "2.9.0";
+        public const string AssetsVersion = "2.9.0";
         public const string RepoUrl = "https://github.com/Prod-Toastyy/trippy-terminal";
         public const string SubmitThemeUrl = "https://github.com/Prod-Toastyy/trippy-terminal/issues/new?template=submit-theme.yml";
 
@@ -509,20 +515,29 @@ namespace TrippyTerminal
             prefs.UseAcrylic = GetBool(state, "useAcrylic", false);
             prefs.HidePowerShellBanner = GetBool(state, "hidePowerShellBanner", true);
             prefs.SlimEdgesNoScrollbar = GetBool(state, "slimEdgesNoScrollbar", true);
+            prefs.SyncVsCodeTerminal = GetBool(state, "syncVsCodeTerminal", true);
             prefs.BackgroundIntensity = ClampInt(GetInt(state, "backgroundIntensity", 85), 20, 100);
             prefs.BloomStrength = ClampInt(GetInt(state, "bloomStrength", 70), 0, 100);
+            prefs.CrtStrength = ClampInt(GetInt(state, "crtStrength", 45), 0, 100);
             prefs.WindowOpacity = ClampInt(GetInt(state, "windowOpacity", 100), 40, 100);
             prefs.FontSize = ClampInt(GetInt(state, "fontSize", 11), 9, 18);
 
             object modeObj;
             if (state.TryGetValue("textReadabilityMode", out modeObj) && modeObj != null)
             {
-                prefs.TextReadabilityMode = modeObj.ToString().ToLowerInvariant();
+                string m = modeObj.ToString().ToLowerInvariant();
+                prefs.TextReadabilityMode = (m == "shadow") ? "shadow" : "off";
             }
-            else if (state.ContainsKey("textBoxes"))
+            else
             {
-                bool legacy = GetBool(state, "textBoxes", true);
-                prefs.TextReadabilityMode = legacy ? "auto" : "off";
+                prefs.TextReadabilityMode = "off";
+            }
+
+            object wavyObj;
+            if (state.TryGetValue("wavyTextMode", out wavyObj) && wavyObj != null)
+            {
+                string wm = wavyObj.ToString().ToLowerInvariant();
+                prefs.WavyTextMode = (wm == "on" || wm == "off") ? wm : "auto";
             }
 
             return prefs;
@@ -535,14 +550,17 @@ namespace TrippyTerminal
             Dictionary<string, object> state = ReadState();
             state["autoUpdateOnLaunch"] = prefs.AutoUpdateOnLaunch;
             state["stylizedStatusBar"] = prefs.StylizedStatusBar;
-            state["textReadabilityMode"] = prefs.TextReadabilityMode;
+            state["textReadabilityMode"] = (prefs.TextReadabilityMode == "shadow") ? "shadow" : "off";
             state["backgroundIntensity"] = ClampInt(prefs.BackgroundIntensity, 20, 100);
             state["bloomStrength"] = ClampInt(prefs.BloomStrength, 0, 100);
+            state["crtStrength"] = ClampInt(prefs.CrtStrength, 0, 100);
+            state["wavyTextMode"] = prefs.WavyTextMode ?? "auto";
             state["useAcrylic"] = prefs.UseAcrylic;
             state["windowOpacity"] = ClampInt(prefs.WindowOpacity, 40, 100);
             state["fontSize"] = ClampInt(prefs.FontSize, 9, 18);
             state["hidePowerShellBanner"] = prefs.HidePowerShellBanner;
             state["slimEdgesNoScrollbar"] = prefs.SlimEdgesNoScrollbar;
+            state["syncVsCodeTerminal"] = prefs.SyncVsCodeTerminal;
             state["updatedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             File.WriteAllText(StateFilePath, JsonHelper.PrettySerialize(state), Utf8NoBom);
         }
@@ -552,6 +570,11 @@ namespace TrippyTerminal
             SavePreferences(prefs);
             SyncShaderPreferences(prefs);
             PatchWindowsTerminalVisualPrefs(prefs);
+            if (prefs.SyncVsCodeTerminal)
+            {
+                ThemeInfo active = FindTheme(GetActiveThemeId());
+                if (active != null) PatchVsCodeTerminals(active, prefs);
+            }
         }
 
         private static bool GetBool(Dictionary<string, object> dict, string key, bool fallback)
@@ -594,19 +617,24 @@ namespace TrippyTerminal
 
         private static int ResolveModeNumberForShader(string fileName, string modeStr)
         {
-            string m = (modeStr ?? "auto").ToLowerInvariant();
-            if (m == "off") return 0;
-            if (m == "shadow") return 1;
-            if (m == "halo") return 2;
-            if (m == "glass") return 3;
-            if (m == "cards") return 4;
-            // "auto": Trippy Aurora & Pixel Snow stay clean (0); intense shaders get Frosted Glass Boxes (3)
+            string m = (modeStr ?? "off").ToLowerInvariant();
+            return (m == "shadow") ? 1 : 0;
+        }
+
+        private static int ResolveWavyForShader(string fileName, string wavyMode)
+        {
+            string w = (wavyMode ?? "auto").ToLowerInvariant();
+            if (w == "on") return 1;
+            if (w == "off") return 0;
+            // "auto": Trippy Aurora, Liquid Gold, RGB Hyperdrive, and Purple Ocean Waves get wavy text by default
             if (fileName.Equals("crt-chromatic.hlsl", StringComparison.OrdinalIgnoreCase) ||
-                fileName.Equals("pixel-snow.hlsl", StringComparison.OrdinalIgnoreCase))
+                fileName.Equals("liquid-gold.hlsl", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Equals("rgb-hyperdrive.hlsl", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Equals("purple-ocean.hlsl", StringComparison.OrdinalIgnoreCase))
             {
-                return 0;
+                return 1;
             }
-            return 3;
+            return 0;
         }
 
         public static void SyncShaderPreferences(UserPreferences prefs)
@@ -614,6 +642,7 @@ namespace TrippyTerminal
             if (prefs == null || !Directory.Exists(ShadersDir)) return;
             string bgVal = (ClampInt(prefs.BackgroundIntensity, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
             string bloomVal = (ClampInt(prefs.BloomStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
+            string crtVal = (ClampInt(prefs.CrtStrength, 0, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture);
 
             foreach (string file in Directory.GetFiles(ShadersDir, "*.hlsl"))
             {
@@ -621,6 +650,7 @@ namespace TrippyTerminal
                 {
                     string fileName = Path.GetFileName(file);
                     int modeNum = ResolveModeNumberForShader(fileName, prefs.TextReadabilityMode);
+                    int wavyNum = ResolveWavyForShader(fileName, prefs.WavyTextMode);
                     string raw = File.ReadAllText(file, Encoding.ASCII);
                     string updated = raw;
                     if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_TEXT_MODE\s+\d+\s*$"))
@@ -635,10 +665,117 @@ namespace TrippyTerminal
                     {
                         updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_BLOOM_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_BLOOM_STRENGTH " + bloomVal);
                     }
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$"))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_CRT_STRENGTH\s+[0-9.]+\s*$", "#define TRIPPY_CRT_STRENGTH " + crtVal);
+                    }
+                    if (Regex.IsMatch(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$"))
+                    {
+                        updated = Regex.Replace(updated, @"(?m)^#define\s+TRIPPY_WAVY_TEXT\s+\d+\s*$", "#define TRIPPY_WAVY_TEXT " + wavyNum);
+                    }
                     if (updated != raw)
                     {
                         File.WriteAllText(file, updated, Encoding.ASCII);
                     }
+                }
+                catch { }
+            }
+        }
+
+        public static List<string> FindVsCodeSettingsPaths()
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string[] candidates = new string[]
+            {
+                Path.Combine(appData, @"Code\User\settings.json"),
+                Path.Combine(appData, @"Code - Insiders\User\settings.json")
+            };
+            List<string> found = new List<string>();
+            foreach (string p in candidates)
+            {
+                if (File.Exists(p)) found.Add(p);
+            }
+            return found;
+        }
+
+        private static string ColorToHex(Color c)
+        {
+            return string.Format("#{0:X2}{1:X2}{2:X2}", c.R, c.G, c.B);
+        }
+
+        public static int PatchVsCodeTerminals(ThemeInfo theme, UserPreferences prefs)
+        {
+            if (theme == null) return 0;
+            List<string> paths = FindVsCodeSettingsPaths();
+            int updatedCount = 0;
+            string accentHex = ColorToHex(theme.AccentColor);
+            string bgHex = string.IsNullOrEmpty(theme.BackgroundHex) ? "#13141F" : theme.BackgroundHex;
+            int fontSize = (prefs != null) ? ClampInt(prefs.FontSize, 9, 18) : 11;
+            bool hideBanner = (prefs == null || prefs.HidePowerShellBanner);
+
+            foreach (string path in paths)
+            {
+                try
+                {
+                    File.Copy(path, path + ".trippy.bak", true);
+                    Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(path, Utf8NoBom));
+                    root["terminal.integrated.fontFamily"] = "JetBrainsMono Nerd Font";
+                    root["terminal.integrated.fontSize"] = fontSize;
+                    root["terminal.integrated.gpuAcceleration"] = "on";
+
+                    Dictionary<string, object> colors = EnsureDict(root, "workbench.colorCustomizations");
+                    colors["terminal.background"] = bgHex;
+                    colors["terminal.foreground"] = "#ECE8F8";
+                    colors["terminalCursor.foreground"] = accentHex;
+                    colors["terminal.border"] = accentHex;
+                    colors["terminal.selectionBackground"] = accentHex + "44";
+
+                    if (hideBanner)
+                    {
+                        Dictionary<string, object> profiles = EnsureDict(root, "terminal.integrated.profiles.windows");
+                        Dictionary<string, object> psProf = EnsureDict(profiles, "PowerShell");
+                        psProf["source"] = "PowerShell";
+                        psProf["args"] = new object[] { "-NoLogo" };
+                    }
+
+                    File.WriteAllText(path, JsonHelper.PrettySerialize(root), Utf8NoBom);
+                    updatedCount++;
+                }
+                catch { }
+            }
+            return updatedCount;
+        }
+
+        public static void ResetVsCodeTerminals()
+        {
+            foreach (string path in FindVsCodeSettingsPaths())
+            {
+                try
+                {
+                    Dictionary<string, object> root = JsonHelper.ParseObject(File.ReadAllText(path, Utf8NoBom));
+                    root.Remove("terminal.integrated.fontFamily");
+                    root.Remove("terminal.integrated.fontSize");
+                    root.Remove("terminal.integrated.gpuAcceleration");
+
+                    Dictionary<string, object> colors = GetDict(root, "workbench.colorCustomizations");
+                    if (colors != null)
+                    {
+                        colors.Remove("terminal.background");
+                        colors.Remove("terminal.foreground");
+                        colors.Remove("terminalCursor.foreground");
+                        colors.Remove("terminal.border");
+                        colors.Remove("terminal.selectionBackground");
+                        if (colors.Count == 0) root.Remove("workbench.colorCustomizations");
+                    }
+
+                    Dictionary<string, object> profiles = GetDict(root, "terminal.integrated.profiles.windows");
+                    if (profiles != null)
+                    {
+                        profiles.Remove("PowerShell");
+                        if (profiles.Count == 0) root.Remove("terminal.integrated.profiles.windows");
+                    }
+
+                    File.WriteAllText(path, JsonHelper.PrettySerialize(root), Utf8NoBom);
                 }
                 catch { }
             }
@@ -879,6 +1016,12 @@ namespace TrippyTerminal
                 notes.Add("PS Prompt");
             }
 
+            if (prefs.SyncVsCodeTerminal)
+            {
+                int vsCount = PatchVsCodeTerminals(theme, prefs);
+                if (vsCount > 0) notes.Add("VS Code");
+            }
+
             SaveState(theme.Id, AssetsVersion, enableStylizedBar);
             return "Applied \"" + theme.DisplayName + "\" (" + string.Join(", ", notes.ToArray()) + ").";
         }
@@ -894,6 +1037,11 @@ namespace TrippyTerminal
                 {
                     PatchWindowsTerminalDefault(wtPath);
                     notes.Add("Windows Terminal");
+                }
+                if (FindVsCodeSettingsPaths().Count > 0)
+                {
+                    ResetVsCodeTerminals();
+                    notes.Add("VS Code");
                 }
             }
 
