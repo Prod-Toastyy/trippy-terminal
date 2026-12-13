@@ -48,7 +48,7 @@ namespace TrippyTerminal
         {
             this.AutoScaleMode = AutoScaleMode.None;
             this.Text = "customize_&_preferences";
-            this.ClientSize = UiTheme.Sz(680, 626);
+            this.ClientSize = UiTheme.Sz(680, 646);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -75,7 +75,7 @@ namespace TrippyTerminal
             this.Controls.Add(hdr);
 
             // === CARD 1: VISUALS, CRT & READABILITY (clean 2-column layout) ===
-            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 386);
+            Panel cardVis = UiTheme.CreateCard(20, 72, 640, 406);
             this.Controls.Add(cardVis);
 
             cardVis.Controls.Add(UiTheme.CreateCommentLabel("// 01. visuals_crt_&_readability", 16, 10, 600));
@@ -127,7 +127,7 @@ namespace TrippyTerminal
                 if (chkVsCodeAnim.Checked)
                 {
                     chkVsCode.Checked = true;
-                    ShowFeedback("[>>] Install 'Custom CSS & JS Loader', then Ctrl+Shift+P -> Enable Custom CSS and JS!", false);
+                    ShowFeedback("[!] VS Code will say 'corrupt installation' — totally normal, just click 'Don't Show Again'!", false);
                 }
             };
             cardVis.Controls.Add(chkVsCodeAnim);
@@ -139,7 +139,7 @@ namespace TrippyTerminal
                 try
                 {
                     Process.Start(new ProcessStartInfo("vscode:extension/be5invis.vscode-custom-css") { UseShellExecute = true });
-                    ShowFeedback("[ok] Opening Custom CSS and JS Loader in VS Code! After install, run: Enable Custom CSS and JS.", false);
+                    ShowFeedback("[ok] After install: Ctrl+Shift+P -> Enable Custom CSS and JS. (Click 'Don't Show Again' on warning.)", false);
                 }
                 catch
                 {
@@ -148,8 +148,17 @@ namespace TrippyTerminal
             };
             cardVis.Controls.Add(btnGetExt);
 
+            Label lblVsNote = new Label();
+            lblVsNote.UseMnemonic = false;
+            lblVsNote.Location = UiTheme.Pt(36, 378);
+            lblVsNote.Size = UiTheme.Sz(588, 18);
+            lblVsNote.ForeColor = UiTheme.TextDim;
+            lblVsNote.Font = UiTheme.Mono(7.4f);
+            lblVsNote.Text = "note: VS Code may say \"corrupt installation\" — harmless, just click \"Don't Show Again\".";
+            cardVis.Controls.Add(lblVsNote);
+
             // === CARD 2: APP PREFERENCES ===
-            Panel cardPref = UiTheme.CreateCard(20, 470, 640, 76);
+            Panel cardPref = UiTheme.CreateCard(20, 490, 640, 76);
             this.Controls.Add(cardPref);
 
             cardPref.Controls.Add(UiTheme.CreateCommentLabel("// 02. app_preferences", 16, 10, 300));
@@ -165,7 +174,7 @@ namespace TrippyTerminal
             // Feedback line
             lblFeedback = new Label();
             lblFeedback.UseMnemonic = false;
-            lblFeedback.Location = UiTheme.Pt(20, 554);
+            lblFeedback.Location = UiTheme.Pt(20, 574);
             lblFeedback.Size = UiTheme.Sz(640, 22);
             lblFeedback.ForeColor = UiTheme.TextMuted;
             lblFeedback.Font = UiTheme.Mono(7.8f);
@@ -173,7 +182,7 @@ namespace TrippyTerminal
             this.Controls.Add(lblFeedback);
 
             // Bottom Action Buttons
-            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 582, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
+            Button btnReset = UiTheme.CreateButton("reset_defaults", 20, 602, 154, 32, UiTheme.Surface, UiTheme.TextMuted, true);
             btnReset.Font = UiTheme.Mono(8.2f, FontStyle.Bold);
             btnReset.Click += delegate
             {
@@ -185,18 +194,18 @@ namespace TrippyTerminal
             };
             this.Controls.Add(btnReset);
 
-            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 582, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
+            Button btnLive = UiTheme.CreateButton("[ apply_live ]", 350, 602, 148, 32, UiTheme.SurfaceAlt, UiTheme.LofiMint, true);
             btnLive.Font = UiTheme.Mono(8.4f, FontStyle.Bold);
             btnLive.Click += delegate
             {
                 ApplyCurrent();
                 ShowFeedback(chkVsCodeAnim.Checked
-                    ? "[ok] applied! In VS Code run Ctrl+Shift+P -> Enable Custom CSS and JS (or Reload Window)."
+                    ? "[ok] applied! In VS Code: Ctrl+Shift+P -> Enable Custom CSS and JS (ignore corrupt toast -> Don't Show Again)."
                     : "[ok] applied live to Windows Terminal & VS Code!", false);
             };
             this.Controls.Add(btnLive);
 
-            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 582, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
+            Button btnSaveClose = UiTheme.CreateButton("> save_&_close", 508, 602, 152, 32, UiTheme.LofiLilac, Color.FromArgb(18, 16, 28), false);
             btnSaveClose.Font = UiTheme.Mono(8.5f, FontStyle.Bold);
             btnSaveClose.Click += delegate
             {
